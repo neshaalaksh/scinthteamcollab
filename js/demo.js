@@ -299,6 +299,7 @@ function seed({ mod, db }) {
     { id: 'f2', name: 'Signed contract.pdf', url: 'demo-file:sample-2', mime: 'application/pdf', size: 384000, space: 'acme', folder: 'Contracts', uploadedBy: you, uploadedAt: at(-6, 16, 0) },
     { id: 'f3', name: 'Northwind requirements.docx', url: 'demo-file:sample-3', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', size: 91000, space: 'northwind', uploadedBy: leo, uploadedAt: at(-1, 10, 5) },
     { id: 'f4', name: 'Team handbook.pdf', url: 'demo-file:sample-4', mime: 'application/pdf', size: 1200000, space: 'scinth', uploadedBy: alex, uploadedAt: at(-12, 9, 30) },
+    { id: 'f5', name: 'Acme content calendar', url: 'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit', mime: 'application/vnd.google-apps.spreadsheet', size: 0, space: 'acme', uploadedBy: maya, uploadedAt: at(-1, 15, 0), source: 'link' },
   ]);
 
   put('CallRequests', [

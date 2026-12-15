@@ -10,8 +10,14 @@
 //                                                         space folders existed into them, a batch at a time
 //
 // It acts as the signed-in person for the database, so the same security rules apply as
-// everywhere else (who may see a space, who may delete a file). Only the Google Drive calls
-// use the function's own Google credentials. Setup: SETUP.md, "Drive".
+// everywhere else (who may see a space, who may delete a file). Two exceptions: the Google
+// Drive calls use the function's own Google credentials, and a new upload's row is added with
+// the server key, after the checks below, because the database only lets the server add uploads
+// (rows added from the website are always links; see migration …01_drive_links).
+//
+// Links (drive_files.source = 'link') are added by the website directly. For them this function
+// only renames, moves or removes the row: it never touches the Google file a link points to.
+// Setup: SETUP.md, "Drive".
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { uploadFile, deleteFile, folderFor, updateFile } from './google.js';
@@ -39,6 +45,7 @@ Deno.serve(async (req) => {
   });
   const { data: who } = await sb.auth.getUser();
   if (!who?.user) return reply({ error: 'Your sign-in expired. Please sign in again.' }, 401);
+  const me = (who.user.email ?? '').toLowerCase();
 
   try {
     const type = req.headers.get('Content-Type') ?? '';
@@ -61,8 +68,11 @@ Deno.serve(async (req) => {
       const mime = file.type || 'application/octet-stream';
       const parent = await folderFor(env, { space, spaceName: sp.name, folder });
       const g = await uploadFile(env, { name, mime, parent, bytes: new Uint8Array(await file.arrayBuffer()) });
-      const { data: row, error } = await sb.from('drive_files')
-        .insert({ name, drive_id: g.id, url: g.url, mime, size: file.size, space, folder, drive_folder: parent })
+      // Added with the server key (only the server may add uploads). The space check above is the
+      // same rule the database applies to the person: they can see it, so they may upload to it.
+      const server = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+      const { data: row, error } = await server.from('drive_files')
+        .insert({ name, drive_id: g.id, url: g.url, mime, size: file.size, space, folder, drive_folder: parent, source: 'upload', uploaded_by: me })
         .select().single();
       if (error) {
         await deleteFile(env, g.id).catch(() => {});   // don't leave a file nobody can see
@@ -72,7 +82,6 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const me = (who.user.email ?? '').toLowerCase();
     const isAdmin = async () => {
       const { data } = await sb.from('team').select('role').eq('email', me).maybeSingle();
       return data?.role === 'owner' || data?.role === 'admin';
@@ -93,6 +102,15 @@ Deno.serve(async (req) => {
       const { data: sp } = await sb.from('spaces').select('id, name').eq('id', space).maybeSingle();
       if (!sp) return reply({ error: 'You cannot move files to that space.' }, 403);
 
+      // A link: only the list changes. The Google file it points to isn't ours to rename or move.
+      if (row.source === 'link') {
+        const { data: saved, error } = await sb.from('drive_files').update({ name, space, folder }).eq('id', row.id).select();
+        if (error || !saved?.length) {
+          return reply({ error: error && !/row-level security/i.test(error.message) ? error.message : 'You cannot move links to that space.' }, 403);
+        }
+        return reply(saved[0]);
+      }
+
       const to = await folderFor(env, { space, spaceName: sp.name, folder });
       const before = await updateFile(env, row.drive_id, { name, to });
       const { data: saved, error } = await sb.from('drive_files')
@@ -109,7 +127,7 @@ Deno.serve(async (req) => {
     if (body?.action === 'organize') {
       if (!(await isAdmin())) return reply({ error: 'Only the owner and admins can sort the Drive folder.' }, 403);
       const { data: rows, error } = await sb.from('drive_files').select('id, drive_id, space, folder')
-        .is('drive_folder', null).order('uploaded_at').limit(20);
+        .is('drive_folder', null).eq('source', 'upload').order('uploaded_at').limit(20);
       if (error) return reply({ error: error.message }, 400);
       const { data: spaces } = await sb.from('spaces').select('id, name');
       const names = new Map((spaces ?? []).map((s) => [s.id, s.name]));
@@ -128,16 +146,18 @@ Deno.serve(async (req) => {
           failed.push(f.id);
         }
       }
-      const { count } = await sb.from('drive_files').select('id', { count: 'exact', head: true }).is('drive_folder', null);
+      const { count } = await sb.from('drive_files').select('id', { count: 'exact', head: true }).is('drive_folder', null).eq('source', 'upload');
       return reply({ sorted, failed, left: count ?? 0 });
     }
 
     // ---- delete
     if (body?.action === 'delete' && body.id) {
       // Deleting the row first applies the rules (uploader or admin); only then remove it from Drive.
-      const { data: gone, error } = await sb.from('drive_files').delete().eq('id', String(body.id)).select('id, drive_id');
+      const { data: gone, error } = await sb.from('drive_files').delete().eq('id', String(body.id)).select('id, drive_id, source');
       if (error) return reply({ error: error.message }, 400);
-      if (!gone?.length) return reply({ error: 'Only admins, or the person who uploaded it, can delete this.' }, 403);
+      if (!gone?.length) return reply({ error: 'Only admins, or the person who added it, can delete this.' }, 403);
+      // A link only leaves the list; whatever it points to is left alone.
+      if (gone[0].source === 'link') return reply({ id: gone[0].id });
       try {
         await deleteFile(env, gone[0].drive_id);
       } catch (err) {

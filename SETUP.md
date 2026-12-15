@@ -12,7 +12,7 @@ Until you finish, the site runs in **demo mode**: fake data that stays in your o
 ## Step 1: Make the database (5 min)
 
 - [ ] At [supabase.com/dashboard](https://supabase.com/dashboard), click **New project**. Pick the region closest to your team.
-- [ ] Open **SQL Editor**. Paste and run each file in [`supabase/migrations`](supabase/migrations), in order (`…01_tables`, `…02_security`, `…03_triggers`, `…04_rpc`, `…05_live_docs`, `…05_sheet_pinned`, `…06_search_and_ticks`, `…01_roles_spaces_drive_calls`, `…02_events_invites_guest_team`, `…01_drive_folders`, `…01_reminders`). `…05_live_docs` turns on live co-editing in Docs; `…01_roles_spaces_drive_calls` sets up the roles, the Scinth space, Drive and calls; `…02_events_invites_guest_team` adds calendar events and call invites; `…01_drive_folders` gives each space its own Drive folder and lets people rename and move files; `…01_reminders` adds the reminder bar on Home. Already set up? Just run the ones you haven't run yet, in order.
+- [ ] Open **SQL Editor**. Paste and run each file in [`supabase/migrations`](supabase/migrations), in order (`…01_tables`, `…02_security`, `…03_triggers`, `…04_rpc`, `…05_live_docs`, `…05_sheet_pinned`, `…06_search_and_ticks`, `…01_roles_spaces_drive_calls`, `…02_events_invites_guest_team`, `…01_drive_folders`, `…01_reminders`, `…01_drive_links`). `…05_live_docs` turns on live co-editing in Docs; `…01_roles_spaces_drive_calls` sets up the roles, the Scinth space, Drive and calls; `…02_events_invites_guest_team` adds calendar events and call invites; `…01_drive_folders` gives each space its own Drive folder and lets people rename and move files; `…01_reminders` adds the reminder bar on Home; `…01_drive_links` lets people add links (Google Docs, Sheets, any web page) in Drive. Already set up? Just run the ones you haven't run yet, in order.
 - [ ] Still in the SQL Editor, make yourself the Owner:
 
   ```sql
@@ -70,14 +70,14 @@ Until you finish, the site runs in **demo mode**: fake data that stays in your o
 - [ ] Open the site and sign in with Google. You're the Owner.
 - [ ] **Scinth** is the team's own space and is already there. Go to **Team & roles → Manage spaces** and add a space for each client (e.g. Acme Ltd).
 - [ ] Go to **Team & roles → + Add person** for each teammate: their Google email and role. Members always see Scinth; tick any client spaces they also work in.
-- [ ] Add each client contact as a **Guest** and pick their client space. Guests see only Drive, Calendar and "Request a call" for their space.
+- [ ] Add each client contact as a **Guest** and pick their client space. Guests see only Drive, Calendar and "Request a call" for their space. In Drive they upload files and add links to their Google Docs and Sheets.
 - [ ] Send them the link. They sign in with Google, and that's it.
 
 What each role sees:
 
 | | Owner / Admin | Member | Guest (client) |
 |---|---|---|---|
-| Pages | All, including History, Calls and Team | Home, Tasks, Calendar, Daily, Docs, Sheets, Drive, Calls (the ones they're invited to) | Drive, Calendar, Request a call |
+| Pages | All, including History, Calls and Team | Home, Tasks, Calendar, Daily, Docs, Sheets, Drive, Calls (the ones they're invited to) | Drive (files and links), Calendar, Request a call |
 | Tasks | Everyone's | Assigned to them, or made by them | None |
 | Calendar events | All | The ones they made or are invited to | The ones made for them |
 | Routines | Everyone's | Their own | None |
@@ -129,6 +129,10 @@ Then in Supabase: **Edge Functions → Secrets** (or `npx supabase secrets set N
 | `GOOGLE_REFRESH_TOKEN`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | from part 1 (Gmail option, instead of the one above) |
 | `DRIVE_LINK_SHARING` | optional. `anyone` (default): each file can be opened by anyone with its link, so clients can open it without a Google invite. `folder`: files only open for people the folder is shared with. |
 | `DRIVE_MAX_MB` | optional, largest upload in MB (default 20) |
+
+**Links** (the **+ Link** button in Drive) work without this step: Teamspace keeps only the link and never touches the file in Google. A Google Doc or Sheet opens in a viewer inside Teamspace for anyone the file's owner has shared it with in Google; everyone else sees Google's "Request access".
+
+**Updating to links (`…01_drive_links`)?** Run it in the SQL Editor and deploy the function again (`npx supabase functions deploy drive`) at the same time. The new function adds each upload with the server's own key (`SUPABASE_SERVICE_ROLE_KEY`, which Supabase gives every function; nothing to set), because after this change the database only accepts uploads from the server. Until the function is redeployed, new uploads would be listed as links.
 
 **Already had Drive set up before space folders?** Run `…01_drive_folders` in the SQL Editor and deploy the function again (`npx supabase functions deploy drive`). Files uploaded earlier stay loose in the main folder until the owner or an admin opens **Drive** and clicks **Sort into folders**.
 

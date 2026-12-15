@@ -20,11 +20,11 @@ Our own ClickUp-style workspace: tasks, daily routines, docs, Google Sheets, a s
 | History | Everything done, grouped by day, with charts. Owner and admins only. |
 | Docs | A Google Docs style editor: several people type in the same doc at once and see each other's cursors. Fonts, sizes, colours, alignment, lists, checklists, tables, images, find & replace, print/PDF. Type `/` for blocks and to embed a Google Sheet, Google Doc, task, Slides, YouTube and more. Keeps old versions. |
 | Sheets | Your team's key Google Sheets in tabs, each editable or read-only |
-| Drive | Files for the team and clients, stored in Google Drive with a folder per space (and folders inside a space). Each file shows who uploaded it and when; the uploader, owner and admins can rename, move or delete it. Clients upload too. |
+| Drive | Files and links for the team and clients. Uploads are stored in Google Drive with a folder per space (and folders inside a space). **+ Link** adds a Google Doc, Sheet, Slides or any web link next to them; Google Docs, Sheets and Slides open in a viewer right in Teamspace. Each item shows who added it and when; that person, the owner and admins can rename, move or remove it. Clients upload and add links too. |
 | Calls | Clients ask for a call; the owner and admins schedule it, inviting teammates (it lands on everyone's calendar), or decline it. Invited members see their calls here. |
 | Team & roles | The Owner and Admins add people and set roles and spaces |
 
-**Spaces:** **Scinth** is the team's own space; every other space is for one client. Clients are **guests**: they see only Drive, Calendar and "Request a call" for their space.
+**Spaces:** **Scinth** is the team's own space; every other space is for one client. Clients are **guests**: they see only Drive (files and links, including their Google Docs and Sheets), Calendar and "Request a call" for their space.
 
 ## How it fits together
 

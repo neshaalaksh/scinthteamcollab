@@ -25,7 +25,7 @@
 <article>
   <p><a href="/">&larr; Back to Teamspace</a></p>
   <h1>Privacy Policy</h1>
-  <p class="muted">Teamspace (https://workspace.scinth.co), operated by Scinth. Last updated: 7 October 2026.</p>
+  <p class="muted">Teamspace (https://workspace.scinth.co), operated by Scinth. Last updated: 15 December 2026.</p>
 
   <h2>What Teamspace is</h2>
   <p>Teamspace is a private workspace for the Scinth team and its clients. It provides tasks, a calendar, documents, spreadsheets, call requests and a shared file area (the Drive tab). Access is by invitation only: a person can sign in only if the workspace owner has added their email address.</p>
@@ -35,6 +35,7 @@
     <li><strong>Google account details.</strong> When you sign in with Google we receive your name, email address and profile picture. We use these to identify you, check that you were invited, and show your name to teammates.</li>
     <li><strong>Content you create.</strong> Tasks, calendar events, documents, sheets, notes, call requests and similar items you add to the workspace.</li>
     <li><strong>Files you upload.</strong> Files you upload in the Drive tab, along with their name, type, size and the space they belong to.</li>
+    <li><strong>Links you add.</strong> Links you add in the Drive tab (for example to a Google Doc or Google Sheet), stored as the name you give it, its web address and the space it belongs to.</li>
     <li><strong>Technical data.</strong> Basic logs kept by our hosting and database providers, such as timestamps and IP addresses, used for security and reliability.</li>
   </ul>
 
@@ -44,6 +45,7 @@
     <li>We create, name and delete files in that folder only when you upload or delete a file in Teamspace.</li>
     <li>We store a reference to each file (its Drive file ID, link, name, type and size) so it can be listed in the workspace.</li>
     <li>We do not read, scan or analyse the contents of your files, and we do not access Drive files that were not uploaded through Teamspace.</li>
+    <li>When you add a link to a Google Doc, Google Sheet or other file in the Drive tab, Teamspace stores only its name and address. It does not use the Google Drive API on that file, and never opens, copies, changes or deletes it. When someone opens the link in Teamspace, their browser loads it directly from Google with their own Google sign-in, and Google decides whether they can see or edit it based on that file's sharing settings.</li>
     <li>The Drive connection is a single storage account used by the workspace server. Other users do not grant Teamspace access to their own Google Drive.</li>
   </ul>
   <p>Teamspace's use and transfer of information received from Google APIs to any other app adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy#limited-use">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
@@ -58,7 +60,7 @@
   </ul>
 
   <h2>Who we share data with</h2>
-  <p>Within the workspace, other members see your name and the content you add to spaces they can access. Clients (guests) see only the spaces they are invited to. We rely on these service providers to run Teamspace: Supabase (database and authentication), Google (sign-in and Drive file storage) and GitHub (website hosting). They process data on our behalf. We do not sell your data.</p>
+  <p>Within the workspace, other members see your name and the content you add to spaces they can access, including the files and links in that space's Drive. Clients (guests) see only the spaces they are invited to. We rely on these service providers to run Teamspace: Supabase (database and authentication), Google (sign-in and Drive file storage) and GitHub (website hosting). They process data on our behalf. We do not sell your data.</p>
 
   <h2>Storage and retention</h2>
   <p>Workspace data is stored in Supabase and uploaded files in Google Drive. We keep your data while your account is active in the workspace. When a person is removed from the team, they lose access immediately. Their content stays in the workspace unless the owner deletes it.</p>
