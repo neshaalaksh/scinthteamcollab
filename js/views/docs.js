@@ -412,7 +412,8 @@ function editDetails(e, doc) {
 
 function downloadHtml(title, body) {
   const page = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
-<style>body{font:16px/1.6 system-ui,sans-serif;max-width:780px;margin:40px auto;padding:0 20px;color:#1f2328}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px 10px}blockquote{border-left:3px solid #ccc;margin-left:0;padding-left:14px;color:#555}pre{background:#f3f4f6;padding:12px;border-radius:6px}img{max-width:100%}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&family=Geist+Mono:wght@400;500&display=swap">
+<style>body{font:16px/1.6 'Geist',system-ui,sans-serif;max-width:780px;margin:40px auto;padding:0 20px;color:#2B1330;background:#FFFDFB}h1,h2,h3{font-weight:400;letter-spacing:-0.02em}table{border-collapse:collapse}td,th{border:1px solid #E4D3CD;padding:6px 10px}blockquote{border-left:3px solid #C9A66B;margin-left:0;padding-left:14px;color:#3F2A44}pre,code{font-family:'Geist Mono',ui-monospace,monospace}pre{background:#F0E2DC;padding:12px;border-radius:6px}a{color:#8A3B12}img{max-width:100%}</style>
 </head><body><h1>${esc(title)}</h1>${body}</body></html>`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
