@@ -82,14 +82,8 @@ function colorMenu(anchor, current, onPick) {
 // ---- the toolbar
 
 const FONTS = [
-  ['Default', ''],
-  ['Arial', 'Arial, Helvetica, sans-serif'],
-  ['Verdana', 'Verdana, Geneva, sans-serif'],
-  ['Trebuchet MS', '"Trebuchet MS", sans-serif'],
-  ['Georgia', 'Georgia, serif'],
-  ['Times New Roman', '"Times New Roman", Times, serif'],
-  ['Courier New', '"Courier New", monospace'],
-  ['Comic Sans MS', '"Comic Sans MS", cursive'],
+  ['Geist', ''],
+  ['Geist Mono', '"Geist Mono", ui-monospace, monospace'],
 ];
 const SIZES = [10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 72];
 const STYLES = [
