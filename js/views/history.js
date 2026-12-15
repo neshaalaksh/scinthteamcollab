@@ -16,11 +16,11 @@ const FILTERS = {
 const ICON = {
   completed: ['✓', 'k-done'], ticked: ['↻', 'k-routine'], created: ['+', 'k-new'], commented: ['“', 'k-note'],
   deleted: ['✕', 'k-del'], removed: ['✕', 'k-del'], reopened: ['↺', 'k-new'], edited: ['✎', 'k-note'],
-  uploaded: ['↑', 'k-new'], renamed: ['✎', 'k-note'], requested: ['☎', 'k-note'], scheduled: ['☎', 'k-done'], declined: ['✕', 'k-del'], cancelled: ['✕', 'k-del'],
+  uploaded: ['↑', 'k-new'], added: ['+', 'k-new'], renamed: ['✎', 'k-note'], requested: ['☎', 'k-note'], scheduled: ['☎', 'k-done'], declined: ['✕', 'k-del'], cancelled: ['✕', 'k-del'],
 };
 
 function describe(a) {
-  const what = { task: 'task', doc: 'doc', routine: 'routine', sheet: 'sheet', person: 'person', space: 'space', file: 'file', call: 'call', daily: '' }[a.type] ?? a.type;
+  const what = { task: 'task', doc: 'doc', routine: 'routine', sheet: 'sheet', person: 'person', space: 'space', file: 'file', link: 'link', call: 'call', daily: '' }[a.type] ?? a.type;
   if (a.type === 'event') return `${esc(a.action[0].toUpperCase() + a.action.slice(1))} calendar event <b>${esc(a.title)}</b>`;
   if (a.type === 'call') {
     const verb = { requested: 'Requested a call', scheduled: 'Scheduled the call', declined: 'Declined the call', cancelled: 'Cancelled the call' }[a.action] || 'Updated the call';

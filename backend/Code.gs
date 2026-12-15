@@ -27,7 +27,7 @@ var SCHEMA = {
   DocVersions: ['docId', 'version', 'title', 'savedAt', 'savedBy', 'body1', 'body2', 'body3', 'body4', 'body5'],
   SheetLinks: ['id', 'name', 'url', 'mode', 'space', 'height', 'addedBy', 'addedAt', 'order', 'pinned'],
   Activity: ['at', 'email', 'action', 'type', 'itemId', 'title', 'space', 'detail'],
-  DriveFiles: ['id', 'name', 'driveId', 'url', 'mime', 'size', 'space', 'uploadedBy', 'uploadedAt', 'folder', 'updatedBy', 'updatedAt'],
+  DriveFiles: ['id', 'name', 'driveId', 'url', 'mime', 'size', 'space', 'uploadedBy', 'uploadedAt', 'folder', 'updatedBy', 'updatedAt', 'source'],
   CallRequests: ['id', 'email', 'space', 'topic', 'notes', 'preferred', 'status', 'meetingAt', 'duration',
     'link', 'reply', 'handledBy', 'createdAt', 'updatedAt', 'attendees'],
   Events: ['id', 'title', 'kind', 'date', 'time', 'duration', 'notes', 'client', 'attendees', 'space', 'createdBy', 'createdAt', 'updatedAt'],
@@ -498,6 +498,22 @@ var ACTIONS = {
     return fileOut(row);
   } },
 
+  // A link (a Google Doc, Sheet or any web page) next to the files. Same rules as uploading.
+  'drive.link': { write: true, fn: function (ctx, d) {
+    var space = d.space || MAIN_SPACE;
+    require_(canSee(ctx, space), 'You cannot add links to that space.');
+    var url = String(d.url || '').trim();
+    if (!/^https:\/\/[^\s\/]+\.[^\s\/]+/.test(url) || url.length > 2000) fail('Paste a full link, starting with https://');
+    var name = String(d.name || '').trim().slice(0, 255);
+    if (!name) fail('Give the link a name.');
+    var row = insert(table('DriveFiles'), {
+      id: newId(), name: name, driveId: url.slice(0, 500), url: url, mime: linkMime(url), size: 0, space: space,
+      folder: cleanFolder(d.folder), uploadedBy: ctx.email, uploadedAt: ctx.now, source: 'link',
+    });
+    log(ctx, 'added', 'link', { id: row.id, title: row.name, space: row.space });
+    return fileOut(row);
+  } },
+
   // Rename and/or move to another space or folder: the uploader, or the owner and admins.
   'drive.update': { write: true, fn: function (ctx, d) {
     var t = table('DriveFiles');
@@ -534,7 +550,8 @@ var ACTIONS = {
     var row = byId(t, d.id);
     require_(canSee(ctx, row.space) && (isAdmin(ctx) || row.uploadedBy === ctx.email), 'Only admins, or the person who uploaded it, can delete this.');
     remove(t, [row]);
-    log(ctx, 'deleted', 'file', { id: row.id, title: row.name, space: row.space });
+    if (row.source === 'link') log(ctx, 'removed', 'link', { id: row.id, title: row.name, space: row.space });
+    else log(ctx, 'deleted', 'file', { id: row.id, title: row.name, space: row.space });
     return { id: d.id, url: row.url };
   } },
 
@@ -809,8 +826,18 @@ function sheetOut(s) {
 
 function fileOut(f) {
   return { id: f.id, name: f.name, url: f.url, mime: f.mime, size: Number(f.size) || 0, space: f.space || MAIN_SPACE,
-    folder: f.folder || '', sorted: true, uploadedBy: f.uploadedBy, uploadedAt: f.uploadedAt,
+    folder: f.folder || '', link: f.source === 'link', sorted: true, uploadedBy: f.uploadedBy, uploadedAt: f.uploadedAt,
     updatedBy: f.updatedBy || '', updatedAt: f.updatedAt || '' };
+}
+
+// What a link is, from its address (same as private.link_mime in the database).
+function linkMime(url) {
+  if (/^https:\/\/docs\.google\.com\/document\//.test(url)) return 'application/vnd.google-apps.document';
+  if (/^https:\/\/docs\.google\.com\/spreadsheets\//.test(url)) return 'application/vnd.google-apps.spreadsheet';
+  if (/^https:\/\/docs\.google\.com\/presentation\//.test(url)) return 'application/vnd.google-apps.presentation';
+  if (/^https:\/\/docs\.google\.com\/forms\//.test(url)) return 'application/vnd.google-apps.form';
+  if (/^https:\/\/drive\.google\.com\/drive\/(u\/\d+\/)?folders\//.test(url)) return 'application/vnd.google-apps.folder';
+  return 'text/x-uri';
 }
 
 // A Drive folder name: one level, so no slashes. '' = straight in the space.

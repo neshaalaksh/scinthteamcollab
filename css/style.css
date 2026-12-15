@@ -703,3 +703,8 @@ a.drive-row:hover, .drive-row.link:hover { background: var(--sunk); }
 .ev-deadline { background: var(--warn-soft); color: var(--warn); font-weight: 700; }
 .kind-pick { align-self: flex-start; }
 .kind-pick label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; cursor: pointer; }
+
+/* Drive: viewer for Google Docs, Sheets and Slides links */
+.modal.wide:has(.sheet-frame) { width: min(1200px, 100%); }
+.facts dd { min-width: 0; }
+.facts dd a.trunc { display: block; }

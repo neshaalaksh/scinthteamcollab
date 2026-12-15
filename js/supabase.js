@@ -65,10 +65,11 @@ const sheetOut = (s) => ({
 
 const checkOut = (c) => ({ date: c.date, routineId: c.routine_id, email: c.email, at: c.at, by: str(c.ticked_by) });
 // folder: a folder inside the space ('' = none). sorted: false for files still loose in the
-// main Google Drive folder (uploaded before each space had its own).
+// main Google Drive folder (uploaded before each space had its own). link: a link someone added
+// (a Google Doc, Sheet or any web page), not a file in our Google Drive.
 const fileOut = (f) => ({
   id: f.id, name: f.name, url: f.url, mime: f.mime, size: Number(f.size) || 0, space: f.space || MAIN_SPACE,
-  folder: str(f.folder), sorted: !!f.drive_folder,
+  folder: str(f.folder), link: f.source === 'link', sorted: !!f.drive_folder || f.source === 'link',
   uploadedBy: str(f.uploaded_by), uploadedAt: f.uploaded_at, updatedBy: str(f.updated_by), updatedAt: str(f.updated_at),
 });
 const callOut = (c) => ({
@@ -325,9 +326,29 @@ const ACTIONS = {
     return fileOut(await driveFunction(form));
   },
 
-  // Rename and/or move (to another space or folder); the file in Google Drive changes too.
+  // A link (a Google Doc, Sheet or any web page) next to the files. The database works out what
+  // kind of link it is and who added it; nothing in Google Drive changes.
+  async 'drive.link'(me, d) {
+    const url = String(d.url || '').trim();
+    if (!/^https:\/\/[^\s/]+\.[^\s/]+/.test(url)) fail('Paste a full link, starting with https://');
+    const name = String(d.name || '').trim().slice(0, 255);
+    if (!name) fail('Give the link a name.');
+    const row = { name, url, space: d.space || MAIN_SPACE, folder: d.folder || '', drive_id: url.slice(0, 500), mime: '' };
+    return fileOut(one(check(await sb.from('drive_files').insert(row).select(), 'You cannot add links to that space.')));
+  },
+
+  // Rename and/or move (to another space or folder); the file in Google Drive changes too
+  // (for a link, only the list changes).
   async 'drive.update'(me, d) {
     const f = d.fields || {};
+    if (d.link) {
+      const row = {};
+      if (f.name !== undefined) row.name = String(f.name).trim().slice(0, 255);
+      if (f.space !== undefined) row.space = f.space || MAIN_SPACE;
+      if (f.folder !== undefined) row.folder = f.folder;
+      if (row.name === '') fail('A link needs a name.');
+      return fileOut(one(check(await sb.from('drive_files').update(row).eq('id', d.id).select(), 'Only admins, or the person who added it, can change this.')));
+    }
     return fileOut(await driveFunction(JSON.stringify({ action: 'update', id: d.id, name: f.name, space: f.space, folder: f.folder }), 'application/json'));
   },
 
@@ -337,6 +358,10 @@ const ACTIONS = {
   },
 
   async 'drive.delete'(me, d) {
+    if (d.link) {   // only leaves the list; what it points to is left alone
+      check(await sb.from('drive_files').delete().eq('id', d.id).select('id'), 'Only admins, or the person who added it, can remove this.');
+      return { id: d.id };
+    }
     await driveFunction(JSON.stringify({ action: 'delete', id: d.id }), 'application/json');
     return { id: d.id };
   },

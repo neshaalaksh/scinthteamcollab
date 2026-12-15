@@ -1,16 +1,18 @@
-// Drive: the team's and clients' files. The files themselves live in Google Drive, where each
+// Drive: the team's and clients' files and links. Uploaded files live in Google Drive, where each
 // space has its own folder (and each folder made in a space is a folder inside it); the app
-// keeps the list (name, space, folder, who uploaded it).
+// keeps the list (name, space, folder, who uploaded it). Links (a Google Doc, Sheet, Slides or any
+// web page) sit in the same list: Teamspace keeps only the address and never changes what it points to.
 //
 //   #/drive                  every space you can see, as folders, plus the latest uploads
 //   #/drive/<space>          a space's folders and files
 //   #/drive/<space>/<folder> one folder's files
 //
-// Everyone uploads to spaces they can see; guests (clients) see their client space only.
-// The uploader, the owner and admins can rename, move and delete a file.
+// Everyone uploads and adds links to spaces they can see; guests (clients) see their client space only.
+// The person who added it, the owner and admins can rename, move and delete a file or link.
 
 import { S, act, can, inSpace, person, spaceName, spaceById, defaultSpace, loadAll } from '../state.js';
 import { isDemo } from '../config.js';
+import { toEmbed, embedHtml } from '../embed.js';
 import { $, $$, esc, avatar, timeAgo, fmtSize, fmtStamp, confirmBox, toast, openModal, openLink } from '../util.js';
 import { demoFileUrl } from '../demo.js';
 
@@ -20,6 +22,9 @@ let here = { space: '', folder: '' };   // where you are ('' = all spaces)
 let rerender = () => {};
 
 const TYPES = [
+  [/google-apps\.document/, 'DOC', 'Google Doc', '#1A73E8'], [/google-apps\.spreadsheet/, 'SHEET', 'Google Sheet', '#188038'],
+  [/google-apps\.presentation/, 'SLIDE', 'Google Slides', '#E37400'], [/google-apps\.form/, 'FORM', 'Google Form', '#7248B9'],
+  [/google-apps\.folder/, 'DIR', 'Google Drive folder', '#5F6368'], [/x-uri/, 'LINK', 'Link', '#0F766E'],
   [/pdf/, 'PDF', 'PDF', '#B91C1C'], [/image\//, 'IMG', 'Image', '#7E22CE'], [/sheet|excel|csv/, 'XLS', 'Spreadsheet', '#15803D'],
   [/presentation|powerpoint/, 'PPT', 'Slides', '#C2410C'], [/word|document|text\//, 'DOC', 'Document', '#1D4ED8'],
   [/zip|compressed/, 'ZIP', 'Archive', '#57534E'], [/video\//, 'VID', 'Video', '#BE185D'], [/audio\//, 'AUD', 'Audio', '#0369A1'],
@@ -44,6 +49,10 @@ const visibleFiles = () => S.files.filter((f) => can.guest() || inSpace(f));
 const filesIn = (space, folder) => S.files.filter((f) => f.space === space && (folder === undefined || f.folder === folder));
 const foldersIn = (space) => [...new Set(filesIn(space).map((f) => f.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 const sum = (files) => files.reduce((n, f) => n + (f.size || 0), 0);
+const items = (n) => `${n} item${n === 1 ? '' : 's'}`;
+// Google Docs, Sheets, Slides and Forms open in a viewer inside Teamspace; other links in a new tab.
+const viewable = (f) => f.link && !isDemoSite() && toEmbed(f.url);
+const isDemoSite = () => typeof window !== 'undefined' && window.TEAMSPACE_LINK_EMBEDS;
 
 export default {
   title: 'Drive',
@@ -66,6 +75,7 @@ export default {
       <span class="grow"></span>
       ${space && !folder && can.upload(space) ? '<button class="btn" id="new-folder">+ Folder</button>' : ''}
       ${!space && uploadSpaces().length > 1 ? `<label class="small muted upload-to">Upload to <select class="input" id="drive-space" aria-label="Upload to space">${uploadSpaces().map((s) => `<option value="${esc(s.id)}" ${s.id === target.space ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : ''}
+      ${target.space ? '<button class="btn" id="add-link" title="Add a link to a Google Doc, Sheet or any web page">+ Link</button>' : ''}
       ${target.space ? '<label class="btn primary file-btn">↑ Upload<input type="file" id="drive-file" multiple hidden></label>' : ''}`;
 
     el.innerHTML = `
@@ -80,6 +90,7 @@ export default {
     $('#drive-q').oninput = (e) => { query = e.target.value; draw(); };
     if ($('#drive-space')) $('#drive-space').onchange = () => drawHint();
     if ($('#new-folder')) $('#new-folder').onclick = newFolder;
+    if ($('#add-link')) $('#add-link').onclick = () => addLink(uploadTarget());
     const input = $('#drive-file');
     if (input) input.onchange = () => { upload([...input.files], uploadTarget()); input.value = ''; };
 
@@ -116,7 +127,7 @@ function drawHint() {
   const hint = $('#drive-hint');
   if (!hint) return;
   const t = uploadTarget();
-  hint.innerHTML = `Drag files here to upload them to <b>${esc(place(t))}</b>${isDemo() ? '. Demo mode keeps them in this browser only.' : ' in Google Drive.'}`;
+  hint.innerHTML = `Drag files here to upload them to <b>${esc(place(t))}</b>${isDemo() ? ' (demo mode keeps them in this browser only)' : ' in Google Drive'}, or use <b>+ Link</b> to add a Google Doc, Sheet or any web link.`;
 }
 
 function draw() {
@@ -143,8 +154,8 @@ function draw() {
     body.innerHTML = `${busy}
       <h2 class="section-title">Spaces</h2>
       <div class="folder-grid">${spaces.map((s) => folderCard({ space: s.id, name: s.name, color: s.color, files: filesIn(s.id) })).join('')}</div>
-      <h2 class="section-title">Latest uploads</h2>
-      ${recent.length ? fileTable(recent, { where: true }) : '<div class="empty">No files yet. Upload with <b>↑ Upload</b>, or open a space first.</div>'}`;
+      <h2 class="section-title">Latest added</h2>
+      ${recent.length ? fileTable(recent, { where: true }) : '<div class="empty">Nothing here yet. Upload with <b>↑ Upload</b> or add a link with <b>+ Link</b>.</div>'}`;
     return wire(body);
   }
 
@@ -155,13 +166,13 @@ function draw() {
     body.innerHTML = `${busy}
       ${folders.length ? `<h2 class="section-title">Folders</h2><div class="folder-grid">${folders.map((name) => folderCard({ space: here.space, folder: name, name, color: sp?.color, files: filesIn(here.space, name) })).join('')}</div>` : ''}
       ${folders.length && loose.length ? '<h2 class="section-title">Files</h2>' : ''}
-      ${loose.length ? fileTable(loose) : folders.length ? '' : `<div class="empty">No files in ${esc(sp?.name || 'this space')} yet.${can.upload(here.space) ? ' Upload with <b>↑ Upload</b>, or make a <b>+ Folder</b> first.' : ''}</div>`}`;
+      ${loose.length ? fileTable(loose) : folders.length ? '' : `<div class="empty">Nothing in ${esc(sp?.name || 'this space')} yet.${can.upload(here.space) ? ' Upload with <b>↑ Upload</b>, add a Google Doc, Sheet or other link with <b>+ Link</b>, or make a <b>+ Folder</b> first.' : ''}</div>`}`;
     return wire(body);
   }
 
   const files = filesIn(here.space, here.folder).sort(byNewest);
   body.innerHTML = busy + (files.length ? fileTable(files)
-    : `<div class="empty">This folder is empty.${can.upload(here.space) ? ' Upload files into it with <b>↑ Upload</b>. A folder is kept once it has a file in it.' : ''}</div>`);
+    : `<div class="empty">This folder is empty.${can.upload(here.space) ? ' Upload files into it with <b>↑ Upload</b>, or add a link with <b>+ Link</b>. A folder is kept once something is in it.' : ''}</div>`);
   wire(body);
 }
 
@@ -193,21 +204,21 @@ function folderCard({ space, folder = '', name, color, files }) {
   return `<a class="folder-card" href="${href(space, folder)}" data-drop-space="${esc(space)}" data-drop-folder="${esc(folder)}">
     ${folderIcon(color)}
     <span class="folder-text"><b class="trunc">${esc(name)}</b>
-      <span class="small muted trunc">${files.length ? `${files.length} file${files.length === 1 ? '' : 's'} · ${esc(fmtSize(sum(files)))}${last ? ` · ${esc(timeAgo(last.uploadedAt))}` : ''}` : 'Empty'}</span></span>
+      <span class="small muted trunc">${files.length ? `${items(files.length)}${sum(files) ? ` · ${esc(fmtSize(sum(files)))}` : ''}${last ? ` · ${esc(timeAgo(last.uploadedAt))}` : ''}` : 'Empty'}</span></span>
   </a>`;
 }
 
 function fileTable(files, { where = false } = {}) {
   return `<section class="card flush"><div class="table-wrap"><table class="table drive-table">
-    <thead><tr><th>Name</th>${where ? '<th>Location</th>' : ''}<th>Uploaded by</th><th>Uploaded</th><th class="num">Size</th><th></th></tr></thead>
+    <thead><tr><th>Name</th>${where ? '<th>Location</th>' : ''}<th>Added by</th><th>Added</th><th class="num">Size</th><th></th></tr></thead>
     <tbody>${files.map((f) => {
       const who = person(f.uploadedBy);
       return `<tr>
-        <td><a class="file-name" href="${isDemo() ? '#' : esc(f.url)}" data-open="${esc(f.id)}" ${isDemo() ? '' : 'target="_blank" rel="noopener"'}>${fileIcon(f.mime)}<span class="trunc">${esc(f.name)}</span></a></td>
+        <td><a class="file-name" href="${isDemo() && !f.link ? '#' : esc(f.url)}" data-open="${esc(f.id)}" target="_blank" rel="noopener">${fileIcon(f.mime)}<span class="trunc">${esc(f.name)}</span></a></td>
         ${where ? `<td><a class="muted" href="${href(f.space, f.folder)}">${esc(place(f))}</a></td>` : ''}
         <td>${who ? `<span class="row nowrap">${avatar(who, 20)} ${esc(who.email === S.me.email ? 'You' : who.name)}</span>` : ''}</td>
         <td class="muted nowrap" title="${esc(fmtStamp(f.uploadedAt))}">${esc(timeAgo(f.uploadedAt))}</td>
-        <td class="muted num">${esc(fmtSize(f.size))}</td>
+        <td class="muted num">${f.link ? 'Link' : esc(fmtSize(f.size))}</td>
         <td><button class="icon-btn small" data-info="${esc(f.id)}" aria-label="Details for ${esc(f.name)}" title="Details${can.editFile(f) ? ', rename, move' : ''}">⋮</button></td>
       </tr>`;
     }).join('')}</tbody></table></div></section>`;
@@ -215,7 +226,13 @@ function fileTable(files, { where = false } = {}) {
 
 function wire(box) {
   $$('[data-info]', box).forEach((b) => b.onclick = () => details(S.files.find((x) => x.id === b.dataset.info)));
-  if (isDemo()) $$('[data-open]', box).forEach((a) => a.onclick = (e) => { e.preventDefault(); preview(S.files.find((x) => x.id === a.dataset.open)); });
+  // Google Docs and Sheets links open in the viewer, demo uploads in the demo preview; the rest
+  // follow their link into a new tab.
+  $$('[data-open]', box).forEach((a) => a.onclick = (e) => {
+    const f = S.files.find((x) => x.id === a.dataset.open);
+    if (!f || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (viewable(f)) { e.preventDefault(); viewLink(f); } else if (isDemo() && !f.link) { e.preventDefault(); preview(f); }
+  });
 }
 
 // ---- details: everything about a file, and renaming, moving and deleting it
@@ -227,16 +244,18 @@ function details(f) {
   const changer = f.updatedAt ? person(f.updatedBy) : null;
   const [, , kind] = typeOf(f.mime);
   const spaces = S.spaces.filter((s) => can.upload(s.id) || s.id === f.space);
+  const added = f.link ? 'Added' : 'Uploaded';
   const box = openModal(`
     <form class="stack file-details">
       <div class="modal-head"><h2 class="row">${fileIcon(f.mime)}<span class="trunc">${esc(f.name)}</span></h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
       ${edit ? `<label>Name<input class="input" name="name" required maxlength="255" value="${esc(f.name)}"></label>` : ''}
       <dl class="facts">
         <dt>Type</dt><dd>${esc(kind)}${f.mime ? ` <span class="muted small">(${esc(f.mime)})</span>` : ''}</dd>
-        <dt>Size</dt><dd>${esc(fmtSize(f.size) || '–')}</dd>
+        ${f.link ? `<dt>Link</dt><dd><a class="trunc" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.url)}</a></dd>`
+          : `<dt>Size</dt><dd>${esc(fmtSize(f.size) || '–')}</dd>`}
         <dt>Location</dt><dd>${esc(place(f))}</dd>
-        <dt>Uploaded by</dt><dd>${who ? `<span class="row nowrap">${avatar(who, 20)} ${esc(who.name)} <span class="muted small trunc">${esc(who.email)}</span></span>` : '–'}</dd>
-        <dt>Uploaded</dt><dd>${esc(fmtStamp(f.uploadedAt))}</dd>
+        <dt>${added} by</dt><dd>${who ? `<span class="row nowrap">${avatar(who, 20)} ${esc(who.name)} <span class="muted small trunc">${esc(who.email)}</span></span>` : '–'}</dd>
+        <dt>${added}</dt><dd>${esc(fmtStamp(f.uploadedAt))}</dd>
         ${changer ? `<dt>Last changed</dt><dd>${esc(fmtStamp(f.updatedAt))} by ${esc(changer.name)}</dd>` : ''}
       </dl>
       ${edit ? `
@@ -249,15 +268,15 @@ function details(f) {
           </div>
         </fieldset>` : ''}
       <div class="row wrap">
-        ${can.removeFile(f) ? '<button type="button" class="btn danger" data-delete>Delete</button>' : ''}
+        ${can.removeFile(f) ? `<button type="button" class="btn danger" data-delete>${f.link ? 'Remove' : 'Delete'}</button>` : ''}
         <span class="grow"></span>
-        <button type="button" class="btn" data-open>${isDemo() ? 'Preview' : 'Open in Google Drive'}</button>
+        <button type="button" class="btn" data-open>${f.link ? (viewable(f) ? 'View' : 'Open link') : isDemo() ? 'Preview' : 'Open in Google Drive'}</button>
         ${edit ? '<button class="btn primary">Save</button>' : ''}
       </div>
     </form>`);
   const form = $('form', box);
   const els = form.elements;
-  $('[data-open]', box).onclick = () => (isDemo() ? preview(f) : openLink(f.url));
+  $('[data-open]', box).onclick = () => (viewable(f) ? viewLink(f) : f.link ? openLink(f.url) : isDemo() ? preview(f) : openLink(f.url));
 
   if (edit) {
     const fillFolders = () => { $('#folder-names', box).innerHTML = foldersIn(els.space.value).map((n) => `<option value="${esc(n)}">`).join(''); };
@@ -271,7 +290,7 @@ function details(f) {
       const fields = {};
       const name = els.name.value.trim();
       const folder = els.folder.value.replace(/[/\\]+/g, '-').replace(/\s+/g, ' ').trim();
-      if (!name) return toast('A file needs a name.', 'error');
+      if (!name) return toast(f.link ? 'A link needs a name.' : 'A file needs a name.', 'error');
       if (name !== f.name) fields.name = name;
       if (els.space.value !== f.space) fields.space = els.space.value;
       if (folder !== f.folder) fields.folder = folder;
@@ -279,7 +298,7 @@ function details(f) {
       const btn = $('button.primary', form);
       btn.disabled = true;
       btn.textContent = 'Saving…';
-      const saved = await act('drive.update', { id: f.id, fields });
+      const saved = await act('drive.update', { id: f.id, link: f.link, fields });
       btn.disabled = false;
       btn.textContent = 'Save';
       if (!saved) return;
@@ -292,14 +311,92 @@ function details(f) {
 
   const del = $('[data-delete]', box);
   if (del) del.onclick = async () => {
-    if (!(await confirmBox(`Delete "${f.name}"? It is removed from Google Drive too.`))) return;
-    if (await act('drive.delete', { id: f.id })) {
+    const ask = f.link ? `Remove the link "${f.name}" from Teamspace? Whatever it points to is not touched.`
+      : `Delete "${f.name}"? It is removed from Google Drive too.`;
+    if (!(await confirmBox(ask, f.link ? { ok: 'Remove' } : undefined))) return;
+    if (await act('drive.delete', { id: f.id, link: f.link })) {
       S.files = S.files.filter((x) => x.id !== f.id);
       box.close();
-      toast('File deleted');
+      toast(f.link ? 'Link removed' : 'File deleted');
       draw();
     }
   };
+}
+
+// ---- links: a Google Doc, Sheet or any web page, listed with the files
+
+// A name to start from, so pasting a link is often all it takes.
+function guessName(url) {
+  try {
+    const u = new URL(url);
+    const [, , kind] = typeOf(linkMime(url));
+    return kind !== 'Link' ? kind : u.hostname.replace(/^www\./, '');
+  } catch { return ''; }
+}
+
+// Same rules as private.link_mime in the database (the database has the final say).
+function linkMime(url) {
+  const m = String(url).match(/^https:\/\/docs\.google\.com\/(document|spreadsheets|presentation|forms)\//);
+  if (m) return `application/vnd.google-apps.${{ document: 'document', spreadsheets: 'spreadsheet', presentation: 'presentation', forms: 'form' }[m[1]]}`;
+  if (/^https:\/\/drive\.google\.com\/drive\/(u\/\d+\/)?folders\//.test(url)) return 'application/vnd.google-apps.folder';
+  return 'text/x-uri';
+}
+
+function addLink(to) {
+  const spaces = uploadSpaces();
+  if (!to.space || !spaces.length) return toast('You cannot add links to that space.', 'error');
+  const box = openModal(`
+    <form class="stack">
+      <div class="modal-head"><h2>Add a link</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+      <label>Link<input class="input" name="url" type="url" required maxlength="2000" placeholder="https://docs.google.com/document/d/…" autofocus></label>
+      <label>Name<input class="input" name="name" required maxlength="255" placeholder="e.g. Brand brief"></label>
+      <div class="row wrap">
+        <label class="grow">Space<select class="input" name="space">${spaces.map((s) => `<option value="${esc(s.id)}" ${s.id === to.space ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
+        <label class="grow">Folder<input class="input" name="folder" maxlength="100" list="link-folders" value="${esc(to.folder)}" placeholder="none, straight in the space"></label>
+        <datalist id="link-folders"></datalist>
+      </div>
+      <p class="small muted">Google Docs, Sheets and Slides open right here in Teamspace. Teamspace only keeps the link: make sure the file is shared with the people in this space (in Google, <b>Share</b>), or they will see "Request access".</p>
+      <div class="row end"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Add link</button></div>
+    </form>`);
+  const form = $('form', box);
+  const els = form.elements;
+  if (spaces.length < 2) els.space.closest('label').hidden = true;
+  const fillFolders = () => { $('#link-folders', box).innerHTML = foldersIn(els.space.value).map((n) => `<option value="${esc(n)}">`).join(''); };
+  els.space.onchange = fillFolders;
+  fillFolders();
+  let named = false;
+  els.name.oninput = () => { named = !!els.name.value.trim(); };
+  els.url.oninput = () => { if (!named) els.name.value = guessName(els.url.value.trim()); };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const url = els.url.value.trim();
+    if (!/^https:\/\/[^\s/]+\.[^\s/]+/.test(url)) return toast('Paste a full link, starting with https://', 'error');
+    const btn = $('button.primary', form);
+    btn.disabled = true;
+    const folder = els.folder.value.replace(/[/\\]+/g, '-').replace(/\s+/g, ' ').trim();
+    const saved = await act('drive.link', { url, name: els.name.value.trim() || guessName(url), space: els.space.value, folder });
+    btn.disabled = false;
+    if (!saved) return;
+    S.files = [saved, ...S.files.filter((x) => x.id !== saved.id)];
+    box.close();
+    toast(`Added to ${place(saved)}`);
+    draw();
+  };
+}
+
+// Google Docs, Sheets, Slides and Forms in a viewer. Editing inside it needs the viewer to be
+// signed in to Google with access to the file; "Open" always works in a new tab.
+function viewLink(f) {
+  const info = toEmbed(f.url);
+  if (!info) return openLink(f.url);
+  const box = openModal(`
+    <div class="modal-head"><h2 class="row">${fileIcon(f.mime)}<span class="trunc">${esc(f.name)}</span></h2>
+      <span class="grow"></span>
+      <button type="button" class="btn small" data-info>Details</button>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="sheet-frame">${embedHtml(info, 'fill')}</div>
+    <p class="small muted">Asked to sign in or request access? The file's owner shares it in Google (<b>Share</b>), or open it with the link above.</p>`, { wide: true });
+  $('[data-info]', box).onclick = () => { box.close(); details(f); };
 }
 
 // ---- folders, uploads and sorting
