@@ -16,15 +16,20 @@ const FILTERS = {
 const ICON = {
   completed: ['✓', 'k-done'], ticked: ['↻', 'k-routine'], created: ['+', 'k-new'], commented: ['“', 'k-note'],
   deleted: ['✕', 'k-del'], removed: ['✕', 'k-del'], reopened: ['↺', 'k-new'], edited: ['✎', 'k-note'],
-  uploaded: ['↑', 'k-new'], added: ['+', 'k-new'], renamed: ['✎', 'k-note'], requested: ['☎', 'k-note'], scheduled: ['☎', 'k-done'], declined: ['✕', 'k-del'], cancelled: ['✕', 'k-del'],
+  uploaded: ['↑', 'k-new'], added: ['+', 'k-new'], renamed: ['✎', 'k-note'], requested: ['☎', 'k-note'], noted: ['“', 'k-note'], scheduled: ['☎', 'k-done'], declined: ['✕', 'k-del'], cancelled: ['✕', 'k-del'],
 };
 
 function describe(a) {
-  const what = { task: 'task', doc: 'doc', routine: 'routine', sheet: 'sheet', person: 'person', space: 'space', file: 'file', link: 'link', call: 'call', daily: '' }[a.type] ?? a.type;
+  const what = { task: 'task', doc: 'doc', routine: 'routine', sheet: 'sheet', person: 'person', space: 'space', file: 'file', link: 'link', call: 'call', todo: 'to-do item', daily: '' }[a.type] ?? a.type;
   if (a.type === 'event') return `${esc(a.action[0].toUpperCase() + a.action.slice(1))} calendar event <b>${esc(a.title)}</b>`;
   if (a.type === 'call') {
     const verb = { requested: 'Requested a call', scheduled: 'Scheduled the call', declined: 'Declined the call', cancelled: 'Cancelled the call' }[a.action] || 'Updated the call';
     return `${verb} <b>${esc(a.title)}</b>`;
+  }
+  if (a.type === 'todo') {
+    const verb = { added: 'Added to-do item', completed: 'Ticked off to-do item', reopened: 'Reopened to-do item', edited: 'Edited to-do item',
+      deleted: 'Deleted to-do item', noted: 'Added a note on to-do item' }[a.action] || 'Updated to-do item';
+    return `${verb} <b>${esc(a.title)}</b>${a.action === 'noted' && a.detail ? `: ${esc(a.detail)}` : ''}`;
   }
   if (a.type === 'routine' && a.action === 'ticked') return `<b>${esc(a.title)}</b>`;
   if (a.type === 'task' && a.action === 'completed') return `<b>${esc(a.title)}</b>`;

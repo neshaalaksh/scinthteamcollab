@@ -72,6 +72,13 @@ const fileOut = (f) => ({
   folder: str(f.folder), link: f.source === 'link', sorted: !!f.drive_folder || f.source === 'link',
   uploadedBy: str(f.uploaded_by), uploadedAt: f.uploaded_at, updatedBy: str(f.updated_by), updatedAt: str(f.updated_at),
 });
+// A client to-do item. owner: who does it (free text, e.g. "Sanjay" or "Scinth").
+const todoOut = (t) => ({
+  id: t.id, space: t.space, title: t.title, owner: str(t.owner), due: str(t.due), done: !!t.done,
+  doneAt: str(t.done_at), doneBy: str(t.done_by), doneLooks: str(t.done_looks), note: str(t.note), clientNote: str(t.client_note), link: str(t.link),
+  order: Number(t.sort_order) || 0, createdBy: str(t.created_by), createdAt: t.created_at,
+  updatedBy: str(t.updated_by), updatedAt: str(t.updated_at),
+});
 const callOut = (c) => ({
   id: c.id, email: c.email, space: c.space || MAIN_SPACE, topic: c.topic, notes: c.notes, preferred: c.preferred,
   status: c.status, meetingAt: str(c.meeting_at), duration: c.duration_min || 0, link: str(c.meeting_link),
@@ -159,7 +166,7 @@ const ACTIONS = {
     if (!meRow) fail(`You are not on this team yet. Ask the owner to add ${me}.`, 'NOT_MEMBER');
     sb.rpc('touch_last_active').then(() => {}, () => {});
     // The database returns only what this person may see (guests get no tasks, docs or sheets, and so on).
-    const [team, spaces, tasks, routines, docs, sheets, files, calls, events, reminders] = await Promise.all([
+    const [team, spaces, tasks, routines, docs, sheets, files, calls, events, reminders, todos] = await Promise.all([
       sb.from('team').select('*').order('name'),
       sb.from('spaces').select('*').order('name'),
       allRows((a, b) => sb.from('tasks').select('*').order('id').range(a, b)),
@@ -173,6 +180,9 @@ const ACTIONS = {
       // the table isn't there: carry on without them rather than not loading at all.
       allRows((a, b) => sb.from('reminders').select('*').or(`done_at.is.null,done_at.gte."${REMINDERS_DONE_SINCE()}"`)
         .order('created_at').order('id').range(a, b)).catch((err) => { console.warn('Reminders not loaded:', err.message); return []; }),
+      // Client to-do lists (likewise empty until their migration is run).
+      allRows((a, b) => sb.from('client_todos').select('*').order('sort_order').order('created_at').order('id').range(a, b))
+        .catch((err) => { console.warn('To-do lists not loaded:', err.message); return []; }),
     ]);
     return {
       me: personOut(meRow),
@@ -186,6 +196,7 @@ const ACTIONS = {
       calls: calls.map(callOut),
       events: events.map(eventOut),
       reminders: reminders.map(reminderOut),
+      todos: todos.map(todoOut),
     };
   },
 
@@ -363,6 +374,34 @@ const ACTIONS = {
       return { id: d.id };
     }
     await driveFunction(JSON.stringify({ action: 'delete', id: d.id }), 'application/json');
+    return { id: d.id };
+  },
+
+  // ---- client to-do lists: the database decides who may add, change and delete
+  async 'todos.save'(me, d) {
+    const f = d.fields || {};
+    const row = {};
+    if (f.title !== undefined) row.title = String(f.title || '').trim().slice(0, 300);
+    if (f.owner !== undefined) row.owner = String(f.owner || '').trim().slice(0, 100);
+    if (f.due !== undefined) row.due = f.due || null;
+    if (f.done !== undefined) row.done = !!f.done;
+    if (f.doneLooks !== undefined) row.done_looks = String(f.doneLooks || '').trim().slice(0, 300);
+    if (f.note !== undefined) row.note = String(f.note || '').trim().slice(0, 2000);
+    if (f.link !== undefined) row.link = String(f.link || '').trim();
+    if (f.clientNote !== undefined) row.client_note = String(f.clientNote || '').trim().slice(0, 2000);
+    if (f.order !== undefined) row.sort_order = Number(f.order) || 0;
+    if (row.title === '') fail('Give the item a title.');
+    if (row.link && !/^https:\/\/[^\s/]+\.[^\s/]+/.test(row.link)) fail('The link must be a full address, starting with https://');
+    if (d.id) {
+      return todoOut(one(check(await sb.from('client_todos').update(row).eq('id', d.id).select(), 'You cannot change this item.')));
+    }
+    if (!row.title) fail('Give the item a title.');
+    row.space = d.space;
+    return todoOut(one(check(await sb.from('client_todos').insert(row).select(), 'You cannot add to that list.')));
+  },
+
+  async 'todos.delete'(me, d) {
+    check(await sb.from('client_todos').delete().eq('id', d.id).select('id'), 'Only the Scinth team can delete items.');
     return { id: d.id };
   },
 

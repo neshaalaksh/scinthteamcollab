@@ -5,9 +5,9 @@
 import { isoDate, addDays } from './util.js';
 import { CONFIG } from './config.js';
 
-// v3: Scinth + client spaces, Drive, calls and calendar events. Older demo data starts fresh.
-const DB_KEY = 'teamspace.demo.db.v3';
-const PROPS_KEY = 'teamspace.demo.props.v3';
+// v4: adds client to-do lists. Older demo data starts fresh.
+const DB_KEY = 'teamspace.demo.db.v4';
+const PROPS_KEY = 'teamspace.demo.props.v4';
 
 export const DEMO_PEOPLE = [
   { email: 'you@demo.team', name: 'You', role: 'owner', spaces: '*' },
@@ -300,6 +300,20 @@ function seed({ mod, db }) {
     { id: 'f3', name: 'Northwind requirements.docx', url: 'demo-file:sample-3', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', size: 91000, space: 'northwind', uploadedBy: leo, uploadedAt: at(-1, 10, 5) },
     { id: 'f4', name: 'Team handbook.pdf', url: 'demo-file:sample-4', mime: 'application/pdf', size: 1200000, space: 'scinth', uploadedBy: alex, uploadedAt: at(-12, 9, 30) },
     { id: 'f5', name: 'Acme content calendar', url: 'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit', mime: 'application/vnd.google-apps.spreadsheet', size: 0, space: 'acme', uploadedBy: maya, uploadedAt: at(-1, 15, 0), source: 'link' },
+  ]);
+
+  // Client to-do lists: Acme's has a mix of open, overdue and done items, with notes both ways.
+  const todo = (id, space, title, owner, due, doneLooks, extra = {}) => ({
+    id, space, title, owner, due: due === '' ? '' : addDays(today, due), done: 'false', doneLooks, note: '', clientNote: '', link: '',
+    order: 0, createdBy: you, createdAt: at(-5, 10, 0), ...extra,
+  });
+  put('ClientTodos', [
+    todo('d1', 'acme', 'Sign and return the proposal', 'Maya (Acme)', 3, 'Signed PDF uploaded to Drive', { note: 'The latest version is in Drive under Contracts.' }),
+    todo('d2', 'acme', 'Share last 3 months of sales numbers', 'Maya (Acme)', -1, 'A sheet with monthly revenue and number of orders', { clientNote: 'Finance is pulling these, should have them by Thursday.', updatedBy: maya, updatedAt: at(-1, 17, 0) }),
+    todo('d3', 'acme', 'Draft the launch content calendar', 'Scinth', 6, 'A 4 week calendar in the shared sheet', { link: 'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit' }),
+    todo('d4', 'acme', 'Pick the hire profile', 'Both', '', 'One page on the role, budget and must-haves'),
+    todo('d5', 'acme', 'Send brand assets', 'Maya (Acme)', -3, 'Logo files and fonts in Drive', { done: 'true', doneAt: at(-2, 11, 20), doneBy: maya }),
+    todo('d6', 'northwind', 'Confirm workshop attendees', 'Leo (Northwind)', 5, 'Names and roles of everyone joining'),
   ]);
 
   put('CallRequests', [

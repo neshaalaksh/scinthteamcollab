@@ -18,6 +18,7 @@ export const S = {
   calls: [],
   events: [],   // calendar events and deadlines
   reminders: [],   // Home's reminder bar: yours, and the ones you set for teammates
+  todos: [],   // client to-do lists (one per client space)
   space: lsGet('teamspace.space', 'all'),
   view: 0,   // bumped on every page render, so a slow render can tell it has been replaced
 };
@@ -68,14 +69,17 @@ export const can = {
   upload: (space) => rank() >= RANK.guest && canSee(space),
   removeFile: (f) => canSee(f.space) && (rank() >= RANK.admin || f.uploadedBy === S.me.email),
   editFile: (f) => can.removeFile(f),
+  // Client to-do lists: the team adds, edits and deletes; clients tick items and add their notes.
+  editTodos: (space) => rank() >= RANK.member && space !== MAIN_SPACE && canSee(space),
+  tickTodo: (t) => canSee(t.space),
 };
 
-// The pages each role has, in menu order. Guests are clients: Drive, Calendar and calls only.
+// The pages each role has, in menu order. Guests are clients: their to-do list, Drive, Calendar and calls only.
 // Members' Calls page lists the calls they're invited to.
 const VIEWS = {
-  guest: ['drive', 'calendar', 'calls'],
-  member: ['home', 'tasks', 'calendar', 'daily', 'docs', 'sheets', 'drive', 'calls'],
-  admin: ['home', 'tasks', 'calendar', 'daily', 'history', 'docs', 'sheets', 'drive', 'calls', 'team'],
+  guest: ['todos', 'drive', 'calendar', 'calls'],
+  member: ['home', 'tasks', 'todos', 'calendar', 'daily', 'docs', 'sheets', 'drive', 'calls'],
+  admin: ['home', 'tasks', 'todos', 'calendar', 'daily', 'history', 'docs', 'sheets', 'drive', 'calls', 'team'],
 };
 export function allowedViews() {
   return VIEWS[rank() >= RANK.admin ? 'admin' : S.me?.role === 'member' ? 'member' : 'guest'];
