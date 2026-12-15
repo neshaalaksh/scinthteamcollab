@@ -32,6 +32,8 @@ var SCHEMA = {
     'link', 'reply', 'handledBy', 'createdAt', 'updatedAt', 'attendees'],
   Events: ['id', 'title', 'kind', 'date', 'time', 'duration', 'notes', 'client', 'attendees', 'space', 'createdBy', 'createdAt', 'updatedAt'],
   Reminders: ['id', 'text', 'date', 'time', 'forEmail', 'createdBy', 'createdAt', 'doneAt'],
+  ClientTodos: ['id', 'space', 'title', 'owner', 'due', 'done', 'doneAt', 'doneBy', 'doneLooks', 'note', 'clientNote', 'link', 'order',
+    'createdBy', 'createdAt', 'updatedBy', 'updatedAt'],
 };
 
 var ROLE_RANK = { guest: 1, member: 2, admin: 3, owner: 4 };
@@ -212,6 +214,7 @@ var ACTIONS = {
       calls: table('CallRequests').rows.filter(function (c) { return callVisible(ctx, c); }).map(callOut),
       events: table('Events').rows.filter(function (e) { return eventVisible(ctx, e); }).map(eventOut),
       reminders: table('Reminders').rows.filter(function (r) { return reminderVisible(ctx, r); }).map(reminderOut),
+      todos: table('ClientTodos').rows.filter(function (t) { return canSee(ctx, t.space); }).map(todoOut),
     };
   } },
 
@@ -555,6 +558,70 @@ var ACTIONS = {
     return { id: d.id, url: row.url };
   } },
 
+  // ---- client to-do lists (one per client space). The team adds, edits and deletes; clients
+  // tick items and write their own note (clientNote).
+  'todos.save': { write: true, fn: function (ctx, d) {
+    var t = table('ClientTodos');
+    var f = d.fields || {};
+    var row;
+    if (d.id) {
+      row = byId(t, d.id);
+      require_(canSee(ctx, row.space), 'You cannot change this item.');
+      if (!isMember(ctx)) {
+        require_(Object.keys(f).every(function (k) { return k === 'done' || k === 'clientNote'; }),
+          'You can tick items and add your notes. Ask the Scinth team to change the rest.');
+      }
+    } else {
+      var space = d.space;
+      require_(isMember(ctx), 'Only the Scinth team adds items.');
+      require_(space && space !== MAIN_SPACE && canSee(ctx, space) && !!find(table('Spaces'), function (s) { return s.id === space; }),
+        'You cannot add to that list.');
+      row = { id: newId(), space: space, title: '', owner: '', due: '', done: 'false', doneLooks: '', note: '', clientNote: '', link: '',
+        order: 0, createdBy: ctx.email, createdAt: ctx.now };
+    }
+    var before = JSON.stringify(row);
+    var wasDone = row.done === 'true';
+    var core = function (r) { return JSON.stringify([r.title, r.owner, r.due, r.doneLooks, r.note, r.link]); };
+    var coreBefore = core(row);
+    if (f.title !== undefined) row.title = String(f.title || '').trim().slice(0, 300);
+    if (f.owner !== undefined) row.owner = String(f.owner || '').trim().slice(0, 100);
+    if (f.due !== undefined) row.due = /^\d{4}-\d{2}-\d{2}$/.test(f.due || '') ? f.due : '';
+    if (f.doneLooks !== undefined) row.doneLooks = String(f.doneLooks || '').trim().slice(0, 300);
+    if (f.note !== undefined) row.note = String(f.note || '').trim().slice(0, 2000);
+    if (f.link !== undefined) row.link = String(f.link || '').trim();
+    if (f.clientNote !== undefined) row.clientNote = String(f.clientNote || '').trim().slice(0, 2000);
+    if (f.order !== undefined) row.order = Number(f.order) || 0;
+    if (f.done !== undefined) row.done = f.done ? 'true' : 'false';
+    if (!row.title) fail('Give the item a title.');
+    if (row.link && (!/^https:\/\/[^\s\/]+\.[^\s\/]+/.test(row.link) || row.link.length > 2000)) fail('The link must be a full address, starting with https://');
+    var isDone = row.done === 'true';
+    if (isDone !== wasDone || !d.id) {
+      row.doneAt = isDone ? ctx.now : '';
+      row.doneBy = isDone ? ctx.email : '';
+    }
+    if (!d.id) {
+      insert(t, row);
+      log(ctx, 'added', 'todo', row);
+      return todoOut(row);
+    }
+    if (JSON.stringify(row) === before) return todoOut(row);
+    row.updatedBy = ctx.email; row.updatedAt = ctx.now;
+    update(t, row);
+    if (isDone !== wasDone) log(ctx, isDone ? 'completed' : 'reopened', 'todo', row);
+    else if (core(row) !== coreBefore) log(ctx, 'edited', 'todo', row);
+    else if (row.order === JSON.parse(before).order) log(ctx, 'noted', 'todo', row, (row.clientNote || '').slice(0, 200));
+    return todoOut(row);
+  } },
+
+  'todos.delete': { write: true, fn: function (ctx, d) {
+    var t = table('ClientTodos');
+    var row = byId(t, d.id);
+    require_(canSee(ctx, row.space) && isMember(ctx), 'Only the Scinth team can delete items.');
+    remove(t, [row]);
+    log(ctx, 'deleted', 'todo', row);
+    return { id: d.id };
+  } },
+
   // ---- calls: guests ask, owner and admins schedule or decline
   'calls.request': { write: true, fn: function (ctx, d) {
     require_(ctx.me.role === 'guest', 'Calls are requested by clients.');
@@ -757,6 +824,9 @@ var ACTIONS = {
       var tt = table(name);
       tt.rows.forEach(function (r) { if (r.space === row.id) { r.space = MAIN_SPACE; update(tt, r); } });
     });
+    // A client's to-do list goes with its space (as in the database).
+    var todos = table('ClientTodos');
+    remove(todos, todos.rows.filter(function (r) { return r.space === row.id; }));
     team.rows.forEach(function (p) {
       if ((p.role === 'member' || p.role === 'guest') && listOf(p.spaces).indexOf(row.id) >= 0) {
         p.spaces = listOf(p.spaces).filter(function (x) { return x !== row.id; }).join(',');
@@ -845,6 +915,12 @@ function cleanFolder(v) {
   return String(v || '').replace(/[\/\\]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 100);
 }
 
+function todoOut(t) {
+  return { id: t.id, space: t.space, title: t.title, owner: t.owner || '', due: t.due || '', done: t.done === 'true',
+    doneAt: t.doneAt || '', doneBy: t.doneBy || '', doneLooks: t.doneLooks || '', note: t.note || '', clientNote: t.clientNote || '', link: t.link || '',
+    order: Number(t.order) || 0, createdBy: t.createdBy || '', createdAt: t.createdAt, updatedBy: t.updatedBy || '', updatedAt: t.updatedAt || '' };
+}
+
 function callOut(c) {
   return { id: c.id, email: c.email, space: c.space || MAIN_SPACE, topic: c.topic, notes: c.notes, preferred: c.preferred,
     status: c.status, meetingAt: c.meetingAt || '', duration: Number(c.duration) || 0, link: c.link || '', reply: c.reply || '',
@@ -912,7 +988,7 @@ function ss() {
 
 function ensureSchema(force) {
   var cache = CacheService.getScriptCache();
-  if (!force && cache.get('schema_v6')) return;   // bump when SCHEMA changes so headers get rewritten
+  if (!force && cache.get('schema_v7')) return;   // bump when SCHEMA changes so headers get rewritten
   Object.keys(SCHEMA).forEach(function (name) {
     var headers = SCHEMA[name];
     var sh = ss().getSheetByName(name);
@@ -922,7 +998,7 @@ function ensureSchema(force) {
     sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
     sh.setFrozenRows(1);
   });
-  cache.put('schema_v6', '1', 21600);
+  cache.put('schema_v7', '1', 21600);
 }
 
 function table(name) {

@@ -14,10 +14,11 @@ import sheets from './views/sheets.js';
 import team from './views/team.js';
 import drive from './views/drive.js';
 import calls from './views/calls.js';
+import todos from './views/todos.js';
 
 window.TEAMSPACE_LINK_EMBEDS = !!CONFIG.demoSite;   // read by embed.js (also inside the editor bundle)
 
-const views = { home, tasks, calendar, daily, history, docs, sheets, team, drive, calls };
+const views = { home, tasks, todos, calendar, daily, history, docs, sheets, team, drive, calls };
 let current = null;
 
 // Only pages this person's role has; anything else goes to their first page.
@@ -64,6 +65,7 @@ function renderChrome() {
   allowed.forEach((v) => { const a = $(`[data-nav="${v}"]`, nav); if (a) nav.append(a); });
   $$('[data-nav]', nav).forEach((a) => { a.hidden = !allowed.includes(a.dataset.nav); });
   $('[data-nav="calls"]', nav).textContent = can.guest() ? 'Request a call' : 'Calls';
+  $('[data-nav="todos"]', nav).textContent = can.guest() ? 'To-do list' : 'Client to-dos';
   // Guests only ever see their own client space(s), so the picker would add nothing.
   $('.space-picker').hidden = can.guest() || S.spaces.length < 2;
   const roleLabel = { owner: 'Owner', admin: 'Admin', member: 'Member', guest: 'Guest' }[S.me.role];

@@ -24,7 +24,7 @@ Our own ClickUp-style workspace: tasks, daily routines, docs, Google Sheets, a s
 | Calls | Clients ask for a call; the owner and admins schedule it, inviting teammates (it lands on everyone's calendar), or decline it. Invited members see their calls here. |
 | Team & roles | The Owner and Admins add people and set roles and spaces |
 
-**Spaces:** **Scinth** is the team's own space; every other space is for one client. Clients are **guests**: they see only Drive (files and links, including their Google Docs and Sheets), Calendar and "Request a call" for their space.
+**Spaces:** **Scinth** is the team's own space; every other space is for one client. Clients are **guests**: they see only their To-do list, Drive (files and links, including their Google Docs and Sheets), Calendar and "Request a call" for their space. On the To-do list the team adds, edits and deletes items (owner, due date, "done looks like", note, link); the client ticks items off and adds their own note.
 
 ## How it fits together
 
