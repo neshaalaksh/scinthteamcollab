@@ -10,20 +10,20 @@ export const CONFIG = {
   supabaseKey: 'sb_publishable_ZJfHQL6KwvaLeN49THsUrw_NSWZWTP1',
   googleClientId: '894888753095-aekfkp71trs1it91dsdird8vb903tkp9.apps.googleusercontent.com',  // …apps.googleusercontent.com
 
-  // Task board columns, in order. Rename, recolour, add or remove freely,
+  // Task board columns, in order (colours from the Scinth palette). Rename, recolour, add or remove freely,
   // but keep the one with id 'done': it is what counts as "completed".
   statuses: [
-    { id: 'todo', label: 'To Do', color: '#8B8C96' },
-    { id: 'doing', label: 'In Progress', color: '#2563EB' },
-    { id: 'review', label: 'Review', color: '#B45309' },
-    { id: 'done', label: 'Done', color: '#15803D' },
+    { id: 'todo', label: 'To Do', color: '#8B7A8F' },
+    { id: 'doing', label: 'In Progress', color: '#5B3A7A' },
+    { id: 'review', label: 'Review', color: '#C46A3C' },
+    { id: 'done', label: 'Done', color: '#2F6B3F' },
   ],
 
   priorities: [
-    { id: 'urgent', label: 'Urgent', bg: '#FEE2E2', fg: '#991B1B' },
-    { id: 'high', label: 'High', bg: '#FFEDD5', fg: '#9A3412' },
-    { id: 'normal', label: 'Normal', bg: '#DBEAFE', fg: '#1E3A8A' },
-    { id: 'low', label: 'Low', bg: '#ECEDF0', fg: '#3F404A' },
+    { id: 'urgent', label: 'Urgent', bg: '#F8DADD', fg: '#8E1F33' },
+    { id: 'high', label: 'High', bg: '#FBD9C4', fg: '#8A3B12' },
+    { id: 'normal', label: 'Normal', bg: '#E6DDF0', fg: '#4A2A5E' },
+    { id: 'low', label: 'Low', bg: '#EFE3DE', fg: '#5A4560' },
   ],
 
   // True only on the hosted demo website, where embeds, printing and downloads can't work:

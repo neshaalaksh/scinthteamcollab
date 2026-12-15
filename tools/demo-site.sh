@@ -14,7 +14,7 @@ cd "$(dirname "$0")/.."
 out="${1:-demo-site}"
 rm -rf "$out"
 mkdir -p "$out/backend" "$out/vendor"
-cp -r css js "$out/"
+cp -r css js img "$out/"
 cp vendor/marked.min.js vendor/purify.min.js vendor/editor.bundle.js "$out/vendor/"
 
 sed -i -e "s#supabaseUrl: '[^']*'#supabaseUrl: ''#" -e "s#demoSite: false#demoSite: true#" "$out/js/config.js"

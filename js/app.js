@@ -53,7 +53,8 @@ export async function render() {
 
 function renderChrome() {
   document.title = CONFIG.workspaceName;
-  $('#workspace-name').textContent = CONFIG.workspaceName;
+  // The logo already says Scinth; the line under it names the app.
+  $('#workspace-name').textContent = 'Teamspace';
   const select = $('#space-select');
   select.innerHTML = `<option value="all">All spaces</option>${S.spaces.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}`;
   select.value = S.space;
@@ -86,8 +87,11 @@ function showLogin(message = '') {
   box.hidden = false;
   box.innerHTML = `
     <div class="login-card">
-      <span class="logo big" aria-hidden="true">S</span>
-      <h1>${esc(CONFIG.workspaceName)}</h1>
+      <div class="login-head">
+        <img class="logo-img" src="img/scinth-logo-light.png" alt="Scinth" width="102" height="30">
+        <h1>Teamspace</h1>
+        <p>${esc(CONFIG.workspaceName)}</p>
+      </div>
       ${message ? `<p class="login-msg">${esc(message)}</p>` : ''}
       ${isDemo() ? `
         <p>Demo mode: nothing is shared yet. Pick who to be, to see what each role can do.</p>
@@ -149,7 +153,7 @@ async function start() {
     await initAuth();
   } catch (err) {
     $('#login').hidden = false;
-    $('#login').innerHTML = `<div class="login-card"><h1>${esc(CONFIG.workspaceName)}</h1><p class="login-msg">${esc(err.message)}</p></div>`;
+    $('#login').innerHTML = `<div class="login-card"><div class="login-head"><img class="logo-img" src="img/scinth-logo-light.png" alt="Scinth" width="102" height="30"><h1>Teamspace</h1></div><p class="login-msg">${esc(err.message)}</p></div>`;
     return;
   }
   if (!getSession()) return showLogin();
