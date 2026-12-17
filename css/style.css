@@ -763,3 +763,12 @@ input[type=checkbox], input[type=radio], progress { accent-color: var(--accent);
   .todo-actions { width: 100%; justify-content: flex-end; }
   .todo-progress .bar { width: 100px; }
 }
+
+/* Clients: how to use Teamspace from Claude (To-do list page) */
+.claude-card { padding: 14px 18px; border-left: 3px solid var(--spark); }
+.claude-card summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.claude-card[open] summary { margin-bottom: 8px; }
+.claude-steps { margin: 0 0 8px; padding-left: 20px; }
+.claude-steps li { margin: 6px 0; }
+.claude-url { margin-top: 6px; gap: 8px; }
+.claude-url .input { flex: 1; min-width: 0; font-family: 'Geist Mono', monospace; font-size: 13px; }
