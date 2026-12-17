@@ -133,7 +133,9 @@ function editPerson(p, done) {
     if (p && p.role !== fd.get('role') && p.email === S.me.email) return toast("You can't change your own role.", 'error');
     const email = String(fd.get('email') || '').trim().toLowerCase();
     if (!p && S.team.some((x) => x.email === email)) return toast('That person is already on the team. Use Edit next to their name.', 'error');
-    const extra = form.elements.connector ? { connectorSpace: role === 'guest' ? fd.get('connector') || '' : '' } : {};
+    // Sent only when it changes, so saving people works the same before the connector is set up.
+    const conn = form.elements.connector ? (role === 'guest' ? fd.get('connector') || '' : '') : undefined;
+    const extra = conn !== undefined && conn !== (p?.connectorSpace || '') ? { connectorSpace: conn } : {};
     const saved = await act('team.save', { email: fd.get('email'), name: fd.get('name'), role: fd.get('role'), spaces, ...extra });
     if (!saved) return;
     S.team = p ? S.team.map((x) => (x.email === saved.email ? saved : x)) : [...S.team, saved];
