@@ -12,7 +12,7 @@ Until you finish, the site runs in **demo mode**: fake data that stays in your o
 ## Step 1: Make the database (5 min)
 
 - [ ] At [supabase.com/dashboard](https://supabase.com/dashboard), click **New project**. Pick the region closest to your team.
-- [ ] Open **SQL Editor**. Paste and run each file in [`supabase/migrations`](supabase/migrations), in order (`…01_tables`, `…02_security`, `…03_triggers`, `…04_rpc`, `…05_live_docs`, `…05_sheet_pinned`, `…06_search_and_ticks`, `…01_roles_spaces_drive_calls`, `…02_events_invites_guest_team`, `…01_drive_folders`, `…01_reminders`, `…01_drive_links`, `…01_client_todos`). `…05_live_docs` turns on live co-editing in Docs; `…01_roles_spaces_drive_calls` sets up the roles, the Scinth space, Drive and calls; `…02_events_invites_guest_team` adds calendar events and call invites; `…01_drive_folders` gives each space its own Drive folder and lets people rename and move files; `…01_reminders` adds the reminder bar on Home; `…01_drive_links` lets people add links (Google Docs, Sheets, any web page) in Drive; `…01_client_todos` adds a to-do list to each client space. Already set up? Just run the ones you haven't run yet, in order.
+- [ ] Open **SQL Editor**. Paste and run each file in [`supabase/migrations`](supabase/migrations), in order (`…01_tables`, `…02_security`, `…03_triggers`, `…04_rpc`, `…05_live_docs`, `…05_sheet_pinned`, `…06_search_and_ticks`, `…01_roles_spaces_drive_calls`, `…02_events_invites_guest_team`, `…01_drive_folders`, `…01_reminders`, `…01_drive_links`, `…01_client_todos`, `…01_claude_connector`). `…05_live_docs` turns on live co-editing in Docs; `…01_roles_spaces_drive_calls` sets up the roles, the Scinth space, Drive and calls; `…02_events_invites_guest_team` adds calendar events and call invites; `…01_drive_folders` gives each space its own Drive folder and lets people rename and move files; `…01_reminders` adds the reminder bar on Home; `…01_drive_links` lets people add links (Google Docs, Sheets, any web page) in Drive; `…01_client_todos` adds a to-do list to each client space; `…01_claude_connector` sets up the optional Claude connector for clients (Step 8; it does nothing until you turn it on for someone). Already set up? Just run the ones you haven't run yet, in order.
 - [ ] Still in the SQL Editor, make yourself the Owner:
 
   ```sql
@@ -140,6 +140,40 @@ Who can see a file **in the site** is still decided by the database (a client on
 
 ---
 
+## Step 8: Claude connector for clients (optional, 15 min)
+
+Lets a client use **their own space** from Claude (claude.ai, the Claude apps): see their to-do list, tick items and add their own notes, see their Drive and read files uploaded there, see their calendar and calls, add a link to their Drive, and ask for a call. Nothing outside their space, and never more than they can do in Teamspace (on to-dos, less: tick and note only). The database enforces this, not Claude.
+
+How it works: Claude talks to the `teamspace-mcp` server function. When a client connects, Claude sends them to Supabase sign-in, which shows Teamspace's own page (`connect.html`): they sign in with Google and click **Allow**. Claude then holds a token for that one person. That token is shut out of everything in Teamspace except the client's one space, and only after the owner turns the connector on for them.
+
+**Part 1: the database.** Run `…01_claude_connector` in the SQL Editor (Step 1). Everyone stays exactly as before: the connector is off for all.
+
+**Part 2: let Supabase sign people in for Claude.**
+- [ ] In Supabase: **Authentication → OAuth Server**: switch on **OAuth 2.1 server** (free while in beta).
+  - **Authorization path:** `/connect.html`
+  - Switch on **Dynamic client registration** (Claude registers itself; without it, you'd make a client here and the client would paste its ID and secret into Claude).
+- [ ] **Authentication → URL Configuration:** **Site URL** must be `https://workspace.scinth.co` (the page above is found at Site URL + path).
+
+**Part 3: the server function.** From this repo, with the [Supabase CLI](https://supabase.com/docs/guides/cli):
+
+```
+npx supabase functions deploy teamspace-mcp --no-verify-jwt
+```
+
+`--no-verify-jwt` is needed so Claude can find the sign-in details before it has a token; the function checks every token itself and passes it to the database. It never uses the database's server key. To read an uploaded file for the client it uses the same Google secrets as the `drive` function (Supabase shares secrets between functions), so there's nothing new to set.
+
+**Part 4: turn it on for a client.** Owner only: **Team & roles → Edit** next to the client → **Claude connector → On, for (their space)** → Save. Turning it off there stops their Claude access at once.
+
+**Part 5: what the client does.** In Claude: **Settings → Connectors → Add custom connector**. Name: `Teamspace`. URL:
+
+```
+https://ypnbhhwopxlczmbthicc.supabase.co/functions/v1/teamspace-mcp
+```
+
+Click **Connect**, sign in with Google on the Teamspace page, check what it lists, and click **Allow**. Then ask Claude things like "what's left on my Scinth to-do list?" or "mark the loan decision done and note that the bank replied". They can disconnect any time in the same settings.
+
+---
+
 ## When you change the database later
 
 Add a new numbered file in `supabase/migrations` and run it in the Supabase SQL Editor.
@@ -173,6 +207,8 @@ All in [`js/config.js`](js/config.js):
 | "Sign-in didn't work: … audience …" or "… provider is not enabled" | The Client ID in Supabase (Step 3) must match `googleClientId` in `config.js`, and Google must be enabled. |
 | Google button doesn't show | Add your site's address to **Authorized JavaScript origins** (Step 2). |
 | "Couldn't reach the server" | Check `supabaseUrl` in `config.js`, and that the project isn't paused in Supabase. |
+| Claude says "The Claude connector isn't turned on…" | The owner turns it on in **Team & roles** (Step 8, part 4). It also turns off by itself if the person loses that space. |
+| Claude can't connect, or the sign-in page says "missing authorization" | Check Step 8, part 2: OAuth server on, path `/connect.html`, dynamic registration on, Site URL right. |
 | "Drive is not set up yet" | Do Step 7: deploy the `drive` function and add its secrets. |
 | "Google Drive upload failed (403): Service Accounts do not have storage quota" | The folder must be in a **Shared drive** with the service account as a member, or use the Gmail option. |
 | "Google Drive sign-in failed" | Check the secrets: the full JSON key, or the refresh token, client ID and secret. |
