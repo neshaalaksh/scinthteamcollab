@@ -162,7 +162,7 @@ npx supabase functions deploy teamspace-mcp --no-verify-jwt
 
 `--no-verify-jwt` is needed so Claude can find the sign-in details before it has a token; the function checks every token itself and passes it to the database. It never uses the database's server key. To read an uploaded file for the client it uses the same Google secrets as the `drive` function (Supabase shares secrets between functions), so there's nothing new to set.
 
-**Part 4: turn it on for a client.** Owner only: **Team & roles → Edit** next to the client → **Claude connector → On, for (their space)** → Save. Turning it off there stops their Claude access at once.
+**Part 4: turn it on for a client.** Owner only: **Team & roles → Edit** next to the client → **Claude connector → On, for (their space)** → Save. Turning it off there stops their Claude access at once. Once it's on, the client sees a **Connect with Claude** button in their sidebar, which opens the address (Copy button) and the steps below, so there's nothing to send them. Every client uses the same address; signing in decides whose space they see.
 
 **Part 5: what the client does.** In Claude: **Settings → Connectors → Add custom connector**. Name: `Teamspace`. URL:
 

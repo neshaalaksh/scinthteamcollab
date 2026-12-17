@@ -763,3 +763,13 @@ input[type=checkbox], input[type=radio], progress { accent-color: var(--accent);
   .todo-actions { width: 100%; justify-content: flex-end; }
   .todo-progress .bar { width: 100px; }
 }
+
+/* Clients with the Claude connector on: the sidebar link and its steps */
+.claude-link { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 999px; background: #D97757; color: #fff; font-weight: 600; text-decoration: none; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15); }
+.claude-link:hover { background: #C8664A; }
+.claude-link .claude-mark { flex: none; }
+.claude-link[hidden] { display: none; }
+.claude-steps { margin: 0; padding-left: 20px; }
+.claude-steps li { margin: 8px 0; }
+.claude-url { margin-top: 6px; gap: 8px; }
+.claude-url .input { flex: 1; min-width: 0; font-family: 'Geist Mono', monospace; font-size: 13px; }
