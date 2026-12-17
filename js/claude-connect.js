@@ -1,4 +1,4 @@
-// Clients the owner switched the Claude connector on for get a "Use with Claude" link in the
+// Clients the owner switched the Claude connector on for get a "Connect with Claude" button in the
 // sidebar. It opens the steps to add Teamspace in Claude. One address for every client:
 // signing in decides whose space Claude sees.
 
@@ -12,7 +12,7 @@ export function openClaudeSteps() {
   const url = `${CONFIG.supabaseUrl.replace(/\/$/, '')}/functions/v1/teamspace-mcp`;
   const box = openModal(`
     <div class="stack claude-steps-box">
-      <div class="modal-head"><h2>Use Teamspace from Claude</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+      <div class="modal-head"><h2>Connect with Claude</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
       <p class="muted">See and tick your to-do list, read your Drive files, check your calendar and ask for a call, all by chatting with Claude.</p>
       <ol class="claude-steps">
         <li>In Claude (claude.ai or the Claude app), open <b>Settings → Connectors</b> and click <b>Add custom connector</b>.</li>
