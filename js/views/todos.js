@@ -3,29 +3,10 @@
 // their own note on an item. The database enforces the same rules.
 
 import { S, act, can, person, spaceName } from '../state.js';
-import { MAIN_SPACE, CONFIG } from '../config.js';
+import { MAIN_SPACE } from '../config.js';
 import { $, $$, esc, dueLabel, timeAgo, openModal, confirmBox, toast } from '../util.js';
 
 const open = new Set();   // lists whose "Done" section is open
-const CLAUDE_KEY = 'teamspace.claudeCard';   // 'closed' once the client folds the Claude card away
-
-// Clients the owner switched the Claude connector on for: how to add it in Claude (one link for every client;
-// signing in decides whose space it shows).
-function claudeCard() {
-  if (!can.guest() || !S.me.connectorSpace || !CONFIG.supabaseUrl) return '';
-  const url = `${CONFIG.supabaseUrl.replace(/\/$/, '')}/functions/v1/teamspace-mcp`;
-  const closed = localStorage.getItem(CLAUDE_KEY) === 'closed';
-  return `<details class="card claude-card" ${closed ? '' : 'open'}>
-    <summary><b>Use Teamspace from Claude</b> <span class="small muted">See and tick this list, read your Drive files, check your calendar and ask for a call, all by chatting with Claude.</span></summary>
-    <ol class="claude-steps">
-      <li>In Claude (claude.ai or the Claude app), open <b>Settings → Connectors</b> and click <b>Add custom connector</b>.</li>
-      <li>Name it <b>Teamspace</b> and paste this address:
-        <div class="row claude-url"><input class="input" readonly value="${esc(url)}" aria-label="Connector address"><button type="button" class="btn small" data-copy-claude>Copy</button></div></li>
-      <li>Click <b>Connect</b>, sign in with this Google account (${esc(S.me.email)}), and click <b>Allow</b>.</li>
-    </ol>
-    <p class="small muted">Then ask Claude things like "What's left on my Scinth to-do list?" Claude only sees your own space, and you can disconnect any time in Claude's settings. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
-  </details>`;
-}
 
 const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.order - b.order || String(a.createdAt).localeCompare(String(b.createdAt));
 const byDoneAt = (a, b) => String(b.doneAt).localeCompare(String(a.doneAt));
@@ -81,7 +62,6 @@ export default {
     }
     el.innerHTML = `<div class="stack todo-page">
       ${can.guest() ? '<p class="muted">Your action items with Scinth. Tick things off as you finish them, and add a note if there is anything we should know.</p>' : ''}
-      ${claudeCard()}
       ${shown.map((s) => {
         const items = S.todos.filter((t) => t.space === s.id);
         const todo = items.filter((t) => !t.done).sort(byDue);
@@ -102,15 +82,6 @@ export default {
     </div>`;
 
     const rerender = () => this.render(el);
-    const card = $('.claude-card', el);
-    if (card) {
-      card.addEventListener('toggle', () => localStorage.setItem(CLAUDE_KEY, card.open ? 'open' : 'closed'));
-      $('[data-copy-claude]', card).onclick = async () => {
-        const input = $('.claude-url input', card);
-        try { await navigator.clipboard.writeText(input.value); } catch { input.select(); document.execCommand('copy'); }
-        toast('Copied. Paste it in Claude.');
-      };
-    }
     const replace = (saved) => { S.todos = S.todos.map((t) => (t.id === saved.id ? saved : t)); rerender(); };
     $$('.todo-done', el).forEach((d) => d.addEventListener('toggle', () => {
       const id = d.closest('[data-space]').dataset.space;

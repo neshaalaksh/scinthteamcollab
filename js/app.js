@@ -4,6 +4,7 @@ import { S, loadAll, setSpace, can, allowedViews } from './state.js';
 import { DEMO_PEOPLE, resetDemo } from './demo.js';
 import { $, $$, esc, avatar, isModalOpen, toast } from './util.js';
 import { remindDue } from './reminders.js';
+import { claudeOn, openClaudeSteps } from './claude-connect.js';
 import home from './views/home.js';
 import tasks from './views/tasks.js';
 import calendar from './views/calendar.js';
@@ -66,6 +67,8 @@ function renderChrome() {
   $$('[data-nav]', nav).forEach((a) => { a.hidden = !allowed.includes(a.dataset.nav); });
   $('[data-nav="calls"]', nav).textContent = can.guest() ? 'Request a call' : 'Calls';
   $('[data-nav="todos"]', nav).textContent = can.guest() ? 'To-do list' : 'Client to-dos';
+  // Clients with the Claude connector on: how to add it in Claude.
+  $('#claude-link').hidden = !claudeOn();
   // Guests only ever see their own client space(s), so the picker would add nothing.
   $('.space-picker').hidden = can.guest() || S.spaces.length < 2;
   const roleLabel = { owner: 'Owner', admin: 'Admin', member: 'Member', guest: 'Guest' }[S.me.role];
@@ -78,6 +81,7 @@ function renderChrome() {
 
 $('#space-select').addEventListener('change', (e) => { setSpace(e.target.value); render(); });
 $('#menu-btn').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
+$('#claude-link').addEventListener('click', (e) => { e.preventDefault(); $('#sidebar').classList.remove('open'); openClaudeSteps(); });
 window.addEventListener('hashchange', render);
 
 // ---- sign-in
