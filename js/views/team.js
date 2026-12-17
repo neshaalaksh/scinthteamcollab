@@ -90,7 +90,7 @@ function editPerson(p, done) {
         </div>
       </fieldset>
       ${p && can.owner() && !isDemo() ? `<fieldset class="connector-field"><legend>Claude connector</legend>
-        <p class="small muted">Lets this client use their space from Claude: see and tick their to-do list and add their own notes, see their Drive, calendar and calls, add links and ask for calls. Nothing outside that space. Off until you turn it on here.</p>
+        <p class="small muted">Lets this client use their space from Claude: see and tick their to-do list and add their own notes, see and read their Drive files, see their calendar and calls, add links and ask for calls. Nothing outside that space. Off until you turn it on here.</p>
         <select class="input" name="connector"><option value="">Off</option></select>
       </fieldset>` : ''}
       <div class="row">

@@ -43,7 +43,7 @@
   <ul>
     <li>We create, name and delete files in that folder only when you upload or delete a file in Teamspace.</li>
     <li>We store a reference to each file (its Drive file ID, link, name, type and size) so it can be listed in the workspace.</li>
-    <li>We do not read, scan or analyse the contents of your files, and we do not access Drive files that were not uploaded through Teamspace.</li>
+    <li>We do not scan or analyse the contents of your files, and we do not access Drive files that were not uploaded through Teamspace. The one time Teamspace reads a file's contents is when a client who has connected Claude asks Claude to read a file uploaded to their own space (see "Using Teamspace from Claude" below); the contents are then passed to Claude for that request and not stored by Teamspace.</li>
     <li>When you add a link to a Google Doc, Google Sheet or other file in the Drive tab, Teamspace stores only its name and address. It does not use the Google Drive API on that file, and never opens, copies, changes or deletes it. When someone opens the link in Teamspace, their browser loads it directly from Google with their own Google sign-in, and Google decides whether they can see or edit it based on that file's sharing settings.</li>
     <li>The Drive connection is a single storage account used by the workspace server. Other users do not grant Teamspace access to their own Google Drive.</li>
   </ul>
@@ -53,7 +53,7 @@
   <ul>
     <li>We use Google user data only to provide and improve the user-facing features described above.</li>
     <li>We do not sell Google user data or use it for advertising.</li>
-    <li>We do not transfer Google user data to third parties, except as needed to provide the service (our hosting and database providers), when a client asks us to (the names and links of their Drive files, sent to Claude if they connect it, as described below), to comply with law, or as part of a business transfer with notice to users.</li>
+    <li>We do not transfer Google user data to third parties, except as needed to provide the service (our hosting and database providers), when a client asks us to (the names, links and, when they ask for it, the contents of files uploaded to their own space, sent to Claude if they connect it, as described below), to comply with law, or as part of a business transfer with notice to users.</li>
     <li>We do not use Google user data to train machine learning or AI models.</li>
     <li>Humans do not read Google user data unless you give permission for specific items, it is needed for security or to comply with law, or it is aggregated and anonymous for internal operations.</li>
   </ul>
@@ -62,10 +62,10 @@
   <p>A client can connect Claude, Anthropic's AI assistant, to their own space in Teamspace. This is off for everyone until the workspace owner turns it on for a specific client, and the client then chooses whether to connect.</p>
   <ul>
     <li><strong>How it connects.</strong> The client adds the Teamspace connector in Claude, signs in to Teamspace with Google and approves the connection on Teamspace's own page. Claude then receives a sign-in token for that client only. We do not receive or store the client's Claude account details.</li>
-    <li><strong>What Claude can see and do.</strong> Only the client's own space: their to-do list (see it, tick items, add their own note), the names, types and links of the files and links in their Drive (not the contents of files), the calendar events made for them and their call requests. Claude can add a link to their Drive and ask Scinth for a call on their behalf. It cannot upload, rename, move or remove anything, change items Scinth set, or see other clients, the Scinth team's own work, or anything outside that space. These limits are enforced by the database, not by Claude.</li>
+    <li><strong>What Claude can see and do.</strong> Only the client's own space: their to-do list (see it, tick items, add their own note), the files and links in their Drive (their names, types and links, and, when the client asks, the contents of files uploaded to Teamspace), the calendar events made for them and their call requests. Claude can add a link to their Drive and ask Scinth for a call on their behalf. It cannot upload, rename, move or remove anything, change items Scinth set, open links added to Drive, or see other clients, the Scinth team's own work, or anything outside that space. These limits are enforced by the database and the Teamspace server, not by Claude.</li>
     <li><strong>What Claude receives.</strong> When the client asks Claude about their space, the items above are sent to Claude so it can answer. How Anthropic handles that data is covered by the client's own agreement with Anthropic and <a href="https://www.anthropic.com/legal/privacy">Anthropic's privacy policy</a>.</li>
     <li><strong>What we keep.</strong> Changes made through Claude are saved and shown in the workspace like any other change, marked "via Claude" in the history where relevant. We do not keep a separate log of what Claude reads.</li>
-    <li><strong>Google data.</strong> No Google user data is shared with Claude beyond the Drive file names and links stored in Teamspace. The connector never uses the Google Drive API.</li>
+    <li><strong>Google data.</strong> To read a file for Claude, Teamspace downloads that one file from the workspace's Google Drive folder using the Google Drive API, only for a file uploaded through Teamspace to that client's space, only when the client asks, and passes its text (or, for an image, the picture) to Claude without keeping a copy. It never opens links added to Drive, such as Google Docs added as links, and never accesses anyone else's Google Drive.</li>
     <li><strong>Turning it off.</strong> The client can disconnect at any time in Claude's settings, and the workspace owner can turn the connector off for them in Teamspace, which stops access immediately.</li>
   </ul>
 

@@ -2,7 +2,7 @@
 // from Claude (as a custom connector). Setup: SETUP.md, "Claude connector".
 //
 //   To-do list:  list_todos, mark_todo (tick or untick), set_todo_note (the client's own note)
-//   Drive:       list_files, add_link
+//   Drive:       list_files, read_file (what's inside an uploaded file), add_link
 //   Calendar:    list_calendar (events made for them, and their calls)
 //   Calls:       request_call
 //
@@ -10,14 +10,19 @@
 // /.well-known/oauth-protected-resource, the person signs in on Teamspace's /connect.html page
 // and approves, and Claude then sends that person's token with every call.
 //
-// This function never uses the server key. It passes the person's own token to the database,
+// This function never uses the database's server key. It passes the person's own token to the database,
 // so the database decides everything (migration …01_claude_connector): a connector token sees
 // only the one space the owner turned the connector on for, gets a client's rights there at most
 // (tick and note to-dos, add links, ask for calls), and is shut out of everything else.
+// read_file is the one place it uses the Drive function's Google credentials (the shared function
+// secrets): only after the database has shown it the file's row, and only for files Teamspace
+// uploaded itself (only the "drive" function can add those rows). It never opens links.
 //
 // Stateless "Streamable HTTP": each POST is one JSON-RPC message, answered with plain JSON.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { downloadFile } from '../drive/google.js';
+import { readable, MAX_TEXT } from './read.ts';
 
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const SERVER = { name: 'teamspace', title: 'Teamspace', version: '1.0.0' };
@@ -35,7 +40,7 @@ const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =
 const INSTRUCTIONS =
   "This is the client's own space in Teamspace, the workspace they share with Scinth (an advisory firm). " +
   'From here the client can: see their to-do list, tick items done or not done and add their own note; ' +
-  'see the files and links in their Drive and add a link; see their calendar (events made for them and their calls); ' +
+  'see the files and links in their Drive, read what is inside files uploaded to Teamspace, and add a link; see their calendar (events made for them and their calls); ' +
   'and ask Scinth for a call. Only the Scinth team adds, edits or removes to-do items, schedules calls, and renames, ' +
   'moves or removes files; for those, suggest the client asks Scinth or uses Teamspace (https://workspace.scinth.co). ' +
   'Use ids from the list tools; never guess an id. Confirm with the client before adding a link or asking for a call.';
@@ -93,10 +98,25 @@ const TOOLS = [
     title: 'List my Drive',
     description:
       "Lists the files and links in the client's Drive in Teamspace: name, folder, type, who added it, when, and its web address. " +
-      'Claude gets the names and addresses only, not what is inside the files.',
+      'Use read_file with an id to see what is inside an uploaded file.',
     inputSchema: {
       type: 'object',
       properties: { folder: { type: 'string', description: 'Only this folder (default: everything).' } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'read_file',
+    title: 'Read a file in my Drive',
+    description:
+      "Reads what is inside a file uploaded to the client's Drive in Teamspace (Word, Excel, PowerPoint, PDF, text, CSV, " +
+      'or an image). Long files are cut at 100,000 characters. Links (Google Docs, web pages added as links) are not opened ' +
+      'here: give the client the link instead. Get the id from list_files.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'The file id from list_files.' } },
+      required: ['id'],
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true, openWorldHint: false },
@@ -223,8 +243,41 @@ async function listFiles(sb: any, space: Space, args: Record<string, unknown>) {
   const files = (data ?? []).map(fileOut);
   const head = `${space.name} Drive: ${files.length} item${files.length === 1 ? '' : 's'}.`;
   const body = files.map((f: ReturnType<typeof fileOut>) =>
-    `- ${f.folder ? `${f.folder} / ` : ''}${f.name} (${f.kind}, added by ${f.added_by || 'someone'}${f.added_at ? ` on ${String(f.added_at).slice(0, 10)}` : ''})\n    ${f.url}`).join('\n');
+    `- ${f.folder ? `${f.folder} / ` : ''}${f.name}  (id: ${f.id}; ${f.kind}, added by ${f.added_by || 'someone'}${f.added_at ? ` on ${String(f.added_at).slice(0, 10)}` : ''})\n    ${f.url}`).join('\n');
   return text(files.length ? `${head}\n\n${body}` : `${head} Nothing here yet.`, { space: space.name, files });
+}
+
+// deno-lint-ignore no-explicit-any
+async function readFile(sb: any, space: Space, env: Record<string, string>, args: Record<string, unknown>) {
+  const id = str(args.id);
+  if (!id) return text('Give the file id from list_files.', undefined, true);
+  // The database decides whether this person may see it (their space only).
+  const { data, error } = await sb.from('drive_files').select('id, name, source, mime, url, drive_id').eq('id', id).eq('space', space.id).maybeSingle();
+  if (error) return text(`Couldn't load Drive: ${error.message}`, undefined, true);
+  if (!data) return text('No file with that id in your Drive. Run list_files to see the ids.', undefined, true);
+  if (data.source !== 'upload') {
+    return text(`"${data.name}" is a link, not a file uploaded to Teamspace, so it isn't opened here. Open it directly: ${data.url}`);
+  }
+  let file;
+  try {
+    file = await downloadFile(env, data.drive_id);
+  } catch (err) {
+    return text(`Couldn't read "${data.name}": ${err instanceof Error ? err.message : 'Google Drive did not answer.'}`, undefined, true);
+  }
+  let out;
+  try {
+    out = await readable(data.name, data.mime || file.mime, file.bytes);
+  } catch {
+    out = { kind: 'unsupported' as const };
+  }
+  if (out.kind === 'image') {
+    return { content: [{ type: 'text', text: `"${data.name}" (image):` }, { type: 'image', data: out.base64, mimeType: out.mime }] };
+  }
+  if (out.kind === 'unsupported') {
+    return text(`"${data.name}" is a kind of file that can't be read here (${data.mime || 'unknown type'}). Open it from its link: ${data.url}`);
+  }
+  const note = out.truncated ? `\n\n[Cut at ${MAX_TEXT.toLocaleString('en')} characters. Open the full file: ${data.url}]` : '';
+  return text(out.text ? `"${data.name}":\n\n${out.text}${note}` : `"${data.name}" has no text in it (it may be scanned images). Open it: ${data.url}`);
 }
 
 // deno-lint-ignore no-explicit-any
@@ -312,6 +365,7 @@ async function callTool(sb: any, email: string, name: string, args: Record<strin
   }
 
   if (name === 'list_files') return listFiles(sb, space, args);
+  if (name === 'read_file') return readFile(sb, space, Deno.env.toObject(), args);
   if (name === 'add_link') return addLink(sb, space, email, args);
   if (name === 'list_calendar') return listCalendar(sb, args);
   if (name === 'request_call') return requestCall(sb, space, email, args);

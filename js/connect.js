@@ -86,10 +86,10 @@ async function ask() {
     <p style="margin-top:10px">It will be able to:</p>
     <ul class="connect-list">
       <li>see your to-do list, tick items done or not done, and add your own note on an item</li>
-      <li>see the names and links of the files in your Drive, and add a link there</li>
+      <li>see the files and links in your Drive, read files uploaded there, and add a link</li>
       <li>see your calendar and your calls, and ask Scinth for a call</li>
     </ul>
-    <p style="margin-top:10px" class="small muted">It can't open what is inside your files, upload, rename or remove anything, change to-do items Scinth set, or see anything outside your space. You can disconnect any time in Claude's settings.</p>
+    <p style="margin-top:10px" class="small muted">It can't upload, rename or remove anything, change to-do items Scinth set, or see anything outside your space. You can disconnect any time in Claude's settings.</p>
     <p style="margin-top:10px" class="small muted">Signed in as ${esc(email)}. <a href="#" id="switch">Not you?</a></p>
     <div class="connect-actions" style="margin-top:16px">
       <button class="btn" id="deny">Deny</button>

@@ -142,7 +142,7 @@ Who can see a file **in the site** is still decided by the database (a client on
 
 ## Step 8: Claude connector for clients (optional, 15 min)
 
-Lets a client use **their own space** from Claude (claude.ai, the Claude apps): see their to-do list, tick items and add their own notes, see their Drive (names and links, not file contents), calendar and calls, add a link to their Drive, and ask for a call. Nothing outside their space, and never more than they can do in Teamspace (on to-dos, less: tick and note only). The database enforces this, not Claude.
+Lets a client use **their own space** from Claude (claude.ai, the Claude apps): see their to-do list, tick items and add their own notes, see their Drive and read files uploaded there, see their calendar and calls, add a link to their Drive, and ask for a call. Nothing outside their space, and never more than they can do in Teamspace (on to-dos, less: tick and note only). The database enforces this, not Claude.
 
 How it works: Claude talks to the `teamspace-mcp` server function. When a client connects, Claude sends them to Supabase sign-in, which shows Teamspace's own page (`connect.html`): they sign in with Google and click **Allow**. Claude then holds a token for that one person. That token is shut out of everything in Teamspace except the client's one space, and only after the owner turns the connector on for them.
 
@@ -160,7 +160,7 @@ How it works: Claude talks to the `teamspace-mcp` server function. When a client
 npx supabase functions deploy teamspace-mcp --no-verify-jwt
 ```
 
-`--no-verify-jwt` is needed so Claude can find the sign-in details before it has a token; the function checks every token itself and passes it to the database. It has no secrets and never uses the server key.
+`--no-verify-jwt` is needed so Claude can find the sign-in details before it has a token; the function checks every token itself and passes it to the database. It never uses the database's server key. To read an uploaded file for the client it uses the same Google secrets as the `drive` function (Supabase shares secrets between functions), so there's nothing new to set.
 
 **Part 4: turn it on for a client.** Owner only: **Team & roles → Edit** next to the client → **Claude connector → On, for (their space)** → Save. Turning it off there stops their Claude access at once.
 

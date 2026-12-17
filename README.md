@@ -26,7 +26,7 @@ Our own ClickUp-style workspace: tasks, daily routines, docs, Google Sheets, a s
 
 **Spaces:** **Scinth** is the team's own space; every other space is for one client. Clients are **guests**: they see only their To-do list, Drive (files and links, including their Google Docs and Sheets), Calendar and "Request a call" for their space. On the To-do list the team adds, edits and deletes items (owner, due date, "done looks like", note, link); the client ticks items off and adds their own note.
 
-**Claude connector (optional):** the owner can let a client use their own space from Claude: their to-do list (tick and note), Drive (names and links, add a link), calendar and calls (ask for a call). Off for everyone until the owner turns it on for a client in Team & roles; the database keeps it to that one space. Setup: [SETUP.md](SETUP.md), Step 8.
+**Claude connector (optional):** the owner can let a client use their own space from Claude: their to-do list (tick and note), Drive (see files and links, read uploaded files, add a link), calendar and calls (ask for a call). Off for everyone until the owner turns it on for a client in Team & roles; the database keeps it to that one space. Setup: [SETUP.md](SETUP.md), Step 8.
 
 ## How it fits together
 

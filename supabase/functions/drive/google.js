@@ -184,3 +184,29 @@ export async function updateFile(env, id, { name, to }, fetchFn = fetch) {
   if (!res.ok) throw await googleError(res, 'update');
   return before;
 }
+
+// Downloads a file Teamspace uploaded, for the Claude connector's read_file tool (the caller has
+// already checked that the person may see it). Google Docs, Sheets and Slides are exported as text.
+// Refuses files over maxBytes. Returns { mime, bytes }.
+const EXPORTS = {
+  'application/vnd.google-apps.document': 'text/plain',
+  'application/vnd.google-apps.spreadsheet': 'text/csv',
+  'application/vnd.google-apps.presentation': 'text/plain',
+};
+export async function downloadFile(env, id, { maxBytes = 10 * 1024 * 1024 } = {}, fetchFn = fetch) {
+  const token = await accessToken(env, fetchFn);
+  const auth = { Authorization: `Bearer ${token}` };
+  const url = `${DRIVE}/files/${encodeURIComponent(id)}`;
+  const meta = await fetchFn(`${url}?supportsAllDrives=true&fields=mimeType,size`, { headers: auth });
+  if (!meta.ok) throw await googleError(meta, 'lookup');
+  const { mimeType, size } = await meta.json();
+  if (Number(size) > maxBytes) throw new Error(`That file is over ${Math.round(maxBytes / 1048576)} MB, too big to read here. Open it from its link instead.`);
+  const exportAs = EXPORTS[mimeType];
+  const res = await fetchFn(exportAs
+    ? `${url}/export?mimeType=${encodeURIComponent(exportAs)}`
+    : `${url}?alt=media&supportsAllDrives=true`, { headers: auth });
+  if (!res.ok) throw await googleError(res, 'download');
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.length > maxBytes) throw new Error('That file is too big to read here. Open it from its link instead.');
+  return { mime: exportAs || mimeType || 'application/octet-stream', bytes };
+}
