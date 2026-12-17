@@ -1,5 +1,5 @@
 import { S, act, can, spaceName, spaceById } from '../state.js';
-import { MAIN_SPACE } from '../config.js';
+import { MAIN_SPACE, isDemo } from '../config.js';
 import { $, $$, esc, avatar, timeAgo, openModal, confirmBox, toast } from '../util.js';
 
 const ROLES = {
@@ -57,6 +57,7 @@ function spacesChips(p) {
   const chip = (t) => `<span class="chip">${esc(t)}</span>`;
   if (p.role === 'owner' || p.role === 'admin') return chip('All spaces');
   const clients = p.spaces === '*' ? [chip('All client spaces')] : listOf(p.spaces).filter((id) => spaceById(id)).map((id) => chip(spaceName(id)));
+  if (p.connectorSpace) clients.push(`<span class="chip" title="Can use Teamspace from Claude for ${esc(spaceName(p.connectorSpace))}">Claude connector</span>`);
   if (p.role === 'guest') return clients.join(' ') || '<span class="small muted">No client space</span>';
   return [chip(spaceName(MAIN_SPACE)), ...clients].join(' ');
 }
@@ -88,6 +89,10 @@ function editPerson(p, done) {
           ${clientSpaces().map((s) => `<label class="pill-check"><input type="checkbox" name="space" value="${esc(s.id)}" ${chosen.has(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('') || '<span class="muted small">No client spaces yet. Make one with Manage spaces.</span>'}
         </div>
       </fieldset>
+      ${p && can.owner() && !isDemo() ? `<fieldset class="connector-field"><legend>Claude connector</legend>
+        <p class="small muted">Lets this client use their space from Claude: see and tick their to-do list and add their own notes, see their Drive, calendar and calls, add links and ask for calls. Nothing outside that space. Off until you turn it on here.</p>
+        <select class="input" name="connector"><option value="">Off</option></select>
+      </fieldset>` : ''}
       <div class="row">
         ${p ? '<button type="button" class="btn danger" data-remove>Remove from team</button>' : ''}
         <span class="grow"></span><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">${p ? 'Save' : 'Add'}</button>
@@ -105,9 +110,19 @@ function editPerson(p, done) {
       ? 'A guest is a client: pick the client space(s) they belong to. They never see Scinth.'
       : `Members always see ${spaceName(MAIN_SPACE)}. Tick the client spaces they also work in (or none).`;
     $('.space-pick', box).hidden = form.elements.all.checked;
+    // The connector: only for a guest, and only for one of the spaces ticked above.
+    const conn = form.elements.connector;
+    if (conn) {
+      const keep = conn.value || p.connectorSpace || '';
+      const picked = $$('[name=space]', box).filter((c) => c.checked).map((c) => c.value);
+      conn.innerHTML = '<option value="">Off</option>' + (guest ? picked.map((id) => `<option value="${esc(id)}">On, for ${esc(spaceName(id))}</option>`).join('') : '');
+      conn.value = guest && picked.includes(keep) ? keep : '';
+      $('.connector-field', box).hidden = !guest;
+    }
   };
   form.elements.all.onchange = syncAll;
   $$('[name=role]', box).forEach((r) => r.onchange = syncAll);
+  $$('[name=space]', box).forEach((c) => c.addEventListener('change', syncAll));
   syncAll();
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -118,7 +133,8 @@ function editPerson(p, done) {
     if (p && p.role !== fd.get('role') && p.email === S.me.email) return toast("You can't change your own role.", 'error');
     const email = String(fd.get('email') || '').trim().toLowerCase();
     if (!p && S.team.some((x) => x.email === email)) return toast('That person is already on the team. Use Edit next to their name.', 'error');
-    const saved = await act('team.save', { email: fd.get('email'), name: fd.get('name'), role: fd.get('role'), spaces });
+    const extra = form.elements.connector ? { connectorSpace: role === 'guest' ? fd.get('connector') || '' : '' } : {};
+    const saved = await act('team.save', { email: fd.get('email'), name: fd.get('name'), role: fd.get('role'), spaces, ...extra });
     if (!saved) return;
     S.team = p ? S.team.map((x) => (x.email === saved.email ? saved : x)) : [...S.team, saved];
     toast(p ? 'Saved' : `${saved.name} added. They can sign in now.`);

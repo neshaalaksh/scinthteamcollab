@@ -26,6 +26,8 @@ Our own ClickUp-style workspace: tasks, daily routines, docs, Google Sheets, a s
 
 **Spaces:** **Scinth** is the team's own space; every other space is for one client. Clients are **guests**: they see only their To-do list, Drive (files and links, including their Google Docs and Sheets), Calendar and "Request a call" for their space. On the To-do list the team adds, edits and deletes items (owner, due date, "done looks like", note, link); the client ticks items off and adds their own note.
 
+**Claude connector (optional):** the owner can let a client use their own space from Claude: their to-do list (tick and note), Drive (names and links, add a link), calendar and calls (ask for a call). Off for everyone until the owner turns it on for a client in Team & roles; the database keeps it to that one space. Setup: [SETUP.md](SETUP.md), Step 8.
+
 ## How it fits together
 
 ```
@@ -53,7 +55,9 @@ js/collab.js        live co-editing: shares each doc's changes and cursors with 
 js/doc-tools.js     the doc editor's toolbar, "/" menu, find & replace and dialogs
 tools/editor        source for vendor/editor.bundle.js (only needed to change the editor: `npm install && npm run build`)
 supabase/migrations the database: tables, security rules, History log
-supabase/functions  the "drive" server function: puts uploaded files in Google Drive (SETUP.md, Step 7)
+supabase/functions  the "drive" server function: puts uploaded files in Google Drive (SETUP.md, Step 7),
+                    and "teamspace-mcp": the Claude connector for clients (SETUP.md, Step 8)
+connect.html        the page where a client approves Claude's access to their space (js/connect.js)
 backend/Code.gs     the old Google Sheets backend, now only used by demo mode (same rules as the database)
 tools/demo-site.sh  builds the hosted demo website (demo mode, embeds as links) into ./demo-site
 vendor/             marked, DOMPurify, the doc editor (Tiptap + Yjs, built from tools/editor), Supabase (stored here so nothing loads from other sites)

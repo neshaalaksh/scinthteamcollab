@@ -29,7 +29,7 @@ const blank = (v) => (v === '' || v === undefined ? null : v);
 const str = (v) => v ?? '';
 
 // spaces: the client spaces someone sees ('*' = all, '' = none: members still see the main space).
-const personOut = (p) => ({ email: p.email, name: p.name, role: p.role, spaces: p.spaces ?? '', lastActive: str(p.last_active) });
+const personOut = (p) => ({ email: p.email, name: p.name, role: p.role, spaces: p.spaces ?? '', connectorSpace: str(p.connector_space), lastActive: str(p.last_active) });
 const spaceOut = (s) => ({ id: s.id, name: s.name, color: s.color, createdAt: s.created_at });
 
 const taskOut = (t) => ({
@@ -484,6 +484,7 @@ const ACTIONS = {
     const name = String(d.name || '').trim().slice(0, 100);
     const existing = check(await sb.from('team').select('name').eq('email', email).maybeSingle());
     const row = { name: name || existing?.name || email.split('@')[0], role: d.role || 'member', spaces };
+    if (d.connectorSpace !== undefined) row.connector_space = d.connectorSpace || null;   // the owner only (the database checks)
     const res = existing
       ? await sb.from('team').update(row).eq('email', email).select()
       : await sb.from('team').insert({ email, ...row }).select();

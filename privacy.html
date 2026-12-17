@@ -24,7 +24,7 @@
 <article>
   <p><a href="/">&larr; Back to Teamspace</a></p>
   <h1>Privacy Policy</h1>
-  <p class="muted">Teamspace (https://workspace.scinth.co), operated by Scinth. Last updated: 15 December 2026.</p>
+  <p class="muted">Teamspace (https://workspace.scinth.co), operated by Scinth. Last updated: 17 December 2026.</p>
 
   <h2>What Teamspace is</h2>
   <p>Teamspace is a private workspace for the Scinth team and its clients. It provides tasks, a calendar, documents, spreadsheets, call requests and a shared file area (the Drive tab). Access is by invitation only: a person can sign in only if the workspace owner has added their email address.</p>
@@ -53,13 +53,24 @@
   <ul>
     <li>We use Google user data only to provide and improve the user-facing features described above.</li>
     <li>We do not sell Google user data or use it for advertising.</li>
-    <li>We do not transfer Google user data to third parties, except as needed to provide the service (our hosting and database providers), to comply with law, or as part of a business transfer with notice to users.</li>
+    <li>We do not transfer Google user data to third parties, except as needed to provide the service (our hosting and database providers), when a client asks us to (the names and links of their Drive files, sent to Claude if they connect it, as described below), to comply with law, or as part of a business transfer with notice to users.</li>
     <li>We do not use Google user data to train machine learning or AI models.</li>
     <li>Humans do not read Google user data unless you give permission for specific items, it is needed for security or to comply with law, or it is aggregated and anonymous for internal operations.</li>
   </ul>
 
+  <h2>Using Teamspace from Claude (optional)</h2>
+  <p>A client can connect Claude, Anthropic's AI assistant, to their own space in Teamspace. This is off for everyone until the workspace owner turns it on for a specific client, and the client then chooses whether to connect.</p>
+  <ul>
+    <li><strong>How it connects.</strong> The client adds the Teamspace connector in Claude, signs in to Teamspace with Google and approves the connection on Teamspace's own page. Claude then receives a sign-in token for that client only. We do not receive or store the client's Claude account details.</li>
+    <li><strong>What Claude can see and do.</strong> Only the client's own space: their to-do list (see it, tick items, add their own note), the names, types and links of the files and links in their Drive (not the contents of files), the calendar events made for them and their call requests. Claude can add a link to their Drive and ask Scinth for a call on their behalf. It cannot upload, rename, move or remove anything, change items Scinth set, or see other clients, the Scinth team's own work, or anything outside that space. These limits are enforced by the database, not by Claude.</li>
+    <li><strong>What Claude receives.</strong> When the client asks Claude about their space, the items above are sent to Claude so it can answer. How Anthropic handles that data is covered by the client's own agreement with Anthropic and <a href="https://www.anthropic.com/legal/privacy">Anthropic's privacy policy</a>.</li>
+    <li><strong>What we keep.</strong> Changes made through Claude are saved and shown in the workspace like any other change, marked "via Claude" in the history where relevant. We do not keep a separate log of what Claude reads.</li>
+    <li><strong>Google data.</strong> No Google user data is shared with Claude beyond the Drive file names and links stored in Teamspace. The connector never uses the Google Drive API.</li>
+    <li><strong>Turning it off.</strong> The client can disconnect at any time in Claude's settings, and the workspace owner can turn the connector off for them in Teamspace, which stops access immediately.</li>
+  </ul>
+
   <h2>Who we share data with</h2>
-  <p>Within the workspace, other members see your name and the content you add to spaces they can access, including the files and links in that space's Drive. Clients (guests) see only the spaces they are invited to. We rely on these service providers to run Teamspace: Supabase (database and authentication), Google (sign-in and Drive file storage) and GitHub (website hosting). They process data on our behalf. We do not sell your data.</p>
+  <p>Within the workspace, other members see your name and the content you add to spaces they can access, including the files and links in that space's Drive. Clients (guests) see only the spaces they are invited to. We rely on these service providers to run Teamspace: Supabase (database and authentication), Google (sign-in and Drive file storage) and GitHub (website hosting). If a client connects Claude, the data described above is sent to Anthropic at that client's request. They process data on our behalf. We do not sell your data.</p>
 
   <h2>Storage and retention</h2>
   <p>Workspace data is stored in Supabase and uploaded files in Google Drive. We keep your data while your account is active in the workspace. When a person is removed from the team, they lose access immediately. Their content stays in the workspace unless the owner deletes it.</p>
